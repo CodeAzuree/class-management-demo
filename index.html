@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#001529">
+  <title>班级管理 · 新航道4R系统</title>
+  <link rel="icon" href="./assets/logo.png">
+  <link rel="stylesheet" href="./vendor/element-plus.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./vendor/vue.global.prod.js"></script>
+  <script defer src="./vendor/element-plus.min.js"></script>
+  <script defer src="./vendor/element-plus.zh-cn.min.js"></script>
+  <script defer src="./assets/icons.js"></script>
+  <script defer src="./data.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <noscript>请启用 JavaScript 以查看班级管理 Demo。</noscript>
+  <div id="app" v-cloak>
+    <div class="app-shell" :class="{ 'is-collapsed': collapsed }">
+      <aside class="sidebar">
+        <div class="brand">
+          <img src="./assets/logo.png" alt="" width="40" height="40">
+          <span class="brand-text">新航道4R系统</span>
+        </div>
+        <nav class="side-menu" aria-label="一级导航">
+          <template v-for="item in menu" :key="item.label">
+            <button v-if="item.active" type="button" class="menu-row is-active" :title="item.label"
+              aria-current="page" @click="backToClass">
+              <demo-icon :name="item.icon"></demo-icon><span class="menu-text">{{ item.label }}</span>
+            </button>
+            <div v-else class="menu-row" :title="item.label">
+              <demo-icon :name="item.icon"></demo-icon><span class="menu-text">{{ item.label }}</span>
+              <demo-icon v-if="item.children" class="menu-arrow" name="arrow-down"></demo-icon>
+            </div>
+          </template>
+        </nav>
+      </aside>
+
+      <div class="workspace">
+        <header class="topbar">
+          <button class="tool-button collapse-button" type="button" :title="collapsed ? '展开菜单' : '收起菜单'"
+            :aria-label="collapsed ? '展开菜单' : '收起菜单'" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+            <demo-icon :name="collapsed ? 'expand' : 'fold'"></demo-icon>
+          </button>
+          <div class="breadcrumb" aria-label="当前位置">
+            <button v-if="route.id" class="breadcrumb-link" type="button" @click="backToClass">
+              <demo-icon name="school"></demo-icon> 班级管理
+            </button>
+            <span v-else class="breadcrumb-current"><demo-icon name="school"></demo-icon> 班级管理</span>
+            <template v-if="route.id"><span class="slash">/</span><span class="breadcrumb-current">{{ routeTitle }}</span></template>
+          </div>
+          <div class="tools">
+            <span class="sample-label">演示数据</span>
+            <span class="system-tools" aria-hidden="true">
+              <span class="tool-decoration"><demo-icon name="full-screen"></demo-icon></span>
+              <span class="tool-decoration"><demo-icon name="search"></demo-icon></span>
+              <span class="tool-decoration text-size-icon">T<span>t</span></span>
+              <span class="tool-decoration language-icon">文<span>A</span></span>
+              <span class="tool-decoration"><demo-icon name="bell"></demo-icon></span>
+            </span>
+            <div class="profile" aria-label="当前账号：班级管理员">
+              <img src="./assets/avatar.gif" alt="" width="36" height="36">
+              <span>班级管理员</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="system-tabs" aria-label="系统标签">
+          <div class="system-tab-edge" aria-hidden="true"><demo-icon name="d-arrow-left"></demo-icon></div>
+          <div class="system-tab-list">
+            <span class="system-tab"><demo-icon name="home-filled"></demo-icon>首页</span>
+            <button type="button" class="system-tab" :class="{ 'is-current': !route.id }"
+              :aria-current="!route.id ? 'page' : null" @click="backToClass">
+              <demo-icon name="school"></demo-icon>班级管理
+            </button>
+            <span v-if="route.id" class="system-tab is-current" aria-current="page">
+              <demo-icon name="document-copy"></demo-icon>{{ routeTitle }}
+            </span>
+          </div>
+          <div class="system-tab-tools" aria-hidden="true">
+            <span class="system-tab-edge"><demo-icon name="d-arrow-right"></demo-icon></span>
+            <span class="system-tab-edge"><demo-icon name="refresh-right"></demo-icon></span>
+            <span class="system-tab-edge"><demo-icon name="menu"></demo-icon></span>
+          </div>
+        </div>
+
+        <main class="content" :class="{ 'is-homework': !route.id && selectedClass && activeTab === 'homework' }" ref="content">
+          <template v-if="!route.id">
+            <h1 class="sr-only">班级管理</h1>
+            <el-card class="class-panel" shadow="never" :body-style="{ padding: '0' }">
+              <div class="class-bar">
+                <div class="class-selector">
+                  <label class="field-label" for="class-select">选择班级</label>
+                  <el-select id="class-select" v-model="selectedClassId" class="class-select" filterable clearable
+                    placeholder="搜索班号或班级名称" no-match-text="没有匹配的班级"
+                    :title="selectedClass ? classOptionLabel(selectedClass) : null" @change="onClassChange">
+                    <el-option v-for="item in classes" :key="item.classId" :value="item.classId"
+                      :label="classOptionLabel(item)"></el-option>
+                  </el-select>
+                </div>
+                <el-tabs v-if="selectedClass" v-model="activeTab" class="class-tabs" @tab-change="onTabChange">
+                  <el-tab-pane label="班级概览" name="overview"></el-tab-pane>
+                  <el-tab-pane label="班级作业" name="homework"></el-tab-pane>
+                </el-tabs>
+                <el-button v-if="selectedClass" class="assign-button" type="primary" @click="openAssign()">
+                  <demo-icon name="document-add"></demo-icon><span>布置作业</span>
+                </el-button>
+              </div>
+            </el-card>
+
+            <el-card v-if="!selectedClass" shadow="never">
+              <el-empty description="请先选择班级" :image-size="96"></el-empty>
+            </el-card>
+
+            <section v-else-if="activeTab === 'overview'" role="tabpanel" aria-label="班级概览">
+              <el-card class="content-card class-profile" shadow="never">
+                <div class="class-profile-heading">
+                  <h2 class="panel-title">{{ selectedClass.className || selectedClass.classNo }}</h2>
+                  <span v-if="selectedClass.className" class="class-profile-number">班号 {{ selectedClass.classNo }}</span>
+                </div>
+                <p v-if="classAffiliation" class="class-profile-affiliation">{{ classAffiliation }}</p>
+              </el-card>
+              <el-card class="content-card" shadow="never" :body-style="compactBody">
+                <template #header><h2 class="panel-title">教学人员</h2></template>
+                <el-table :data="teachingStaff" border stripe empty-text="暂无教学人员信息">
+                  <el-table-column prop="role" label="班级角色" width="140"></el-table-column>
+                  <el-table-column prop="name" label="姓名" min-width="140"></el-table-column>
+                </el-table>
+              </el-card>
+              <el-card class="content-card" shadow="never" :body-style="compactBody">
+                <template #header>
+                  <div class="roster-heading">
+                    <h2 class="panel-title">在班学员</h2>
+                    <span>共 {{ roster.length }} 人</span>
+                  </div>
+                </template>
+                <el-table :data="overviewStudents" border stripe empty-text="暂无在班学员">
+                  <el-table-column label="序号" width="62" align="center">
+                    <template #default="{ $index }">{{ (overviewPage - 1) * overviewSize + $index + 1 }}</template>
+                  </el-table-column>
+                  <el-table-column prop="studentName" label="姓名" min-width="108" show-overflow-tooltip></el-table-column>
+                  <el-table-column prop="studentNo" label="学员号" min-width="126"></el-table-column>
+                </el-table>
+                <div v-if="roster.length" class="pagination-row">
+                  <el-pagination v-model:current-page="overviewPage" v-model:page-size="overviewSize"
+                    background :page-sizes="pageSizes" :total="roster.length" layout="sizes, prev, pager, next">
+                  </el-pagination>
+                </div>
+              </el-card>
+            </section>
+
+            <section v-else class="matrix-panel" role="tabpanel" aria-label="班级作业">
+              <div class="matrix-controls">
+                <div class="filters" role="group" aria-label="作业筛选">
+                  <el-input v-model="titleInput" class="title-filter" clearable
+                    placeholder="搜索作业名称" aria-label="搜索作业名称" @keydown.enter="searchHomework" @clear="clearHomeworkTitle">
+                    <template #suffix>
+                      <button class="title-search-button" type="button" aria-label="搜索作业名称"
+                        title="搜索作业名称" @click="searchHomework"><demo-icon name="search"></demo-icon></button>
+                    </template>
+                  </el-input>
+                  <el-select v-model="filters.creator" class="creator-filter" filterable clearable
+                    placeholder="布置人" aria-label="布置人" no-match-text="没有匹配的老师">
+                    <el-option v-for="item in teachers" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                  </el-select>
+                  <el-select v-model="filters.attribute" class="attribute-filter" clearable
+                    placeholder="作业属性" aria-label="作业属性">
+                    <el-option v-for="item in attributes" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                  </el-select>
+                  <div class="filter-actions">
+                    <el-popover ref="advancedPopover" trigger="click" placement="bottom-end" role="dialog"
+                      width="min(420px, calc(100vw - 24px))" popper-class="advanced-filter-popper">
+                      <template #reference>
+                        <el-button class="more-filters" :type="advancedFilterCount ? 'primary' : ''" :plain="!!advancedFilterCount">
+                          <demo-icon name="filter"></demo-icon>
+                          <span>更多筛选{{ advancedFilterCount ? ' (' + advancedFilterCount + ')' : '' }}</span>
+                        </el-button>
+                      </template>
+                      <div class="advanced-filters" role="group" aria-label="更多作业筛选" @keydown.esc="closeAdvancedFilters">
+                        <div class="advanced-date">
+                          <span>日期范围</span>
+                          <div class="date-filter">
+                            <el-select v-model="filters.dateField" class="date-field" :teleported="false" aria-label="作业日期字段">
+                              <el-option label="截止日期" value="endTime"></el-option>
+                              <el-option label="开始日期" value="startTime"></el-option>
+                            </el-select>
+                            <el-date-picker v-model="filters.dates" type="daterange" :teleported="false" start-placeholder="起始"
+                              end-placeholder="终止" aria-label="作业日期范围" range-separator="–"
+                              format="YYYY-MM-DD" value-format="YYYY-MM-DD" :unlink-panels="true" :default-value="calendarMonth">
+                            </el-date-picker>
+                          </div>
+                        </div>
+                        <div class="advanced-filter-field">
+                          <label for="matrix-finish-filter">完成状态</label>
+                          <el-select id="matrix-finish-filter" v-model="filters.finish" :teleported="false" clearable placeholder="全部" aria-label="完成状态">
+                            <el-option v-for="item in matrixFinishFilters" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                          </el-select>
+                        </div>
+                        <div class="advanced-filter-field">
+                          <label for="matrix-grading-filter">批改状态</label>
+                          <el-select id="matrix-grading-filter" v-model="filters.grading" :teleported="false" clearable placeholder="全部" aria-label="批改状态">
+                            <el-option v-for="item in matrixGradingFilters" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                          </el-select>
+                        </div>
+                        <div class="advanced-filter-field">
+                          <label for="matrix-category-filter">科目分类</label>
+                          <el-select id="matrix-category-filter" v-model="filters.subjectCateName" :teleported="false" clearable placeholder="全部" aria-label="科目分类">
+                            <el-option v-for="item in subjectCategories" :key="item" :label="item" :value="item"></el-option>
+                          </el-select>
+                        </div>
+                        <div class="advanced-filter-field">
+                          <label for="matrix-type-filter">作业类型</label>
+                          <el-select id="matrix-type-filter" v-model="filters.typeName" :teleported="false" clearable placeholder="全部" aria-label="作业类型">
+                            <el-option v-for="item in availableTypes" :key="item" :label="item" :value="item"></el-option>
+                          </el-select>
+                        </div>
+                        <div class="advanced-filter-actions">
+                          <el-button @click="resetAdvancedFilters">重置更多条件</el-button>
+                        </div>
+                      </div>
+                    </el-popover>
+                    <el-button @click="resetFilters"><demo-icon name="refresh"></demo-icon><span>重置</span></el-button>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="roster.length && matrixColumns.length" class="matrix-frame" :class="{ 'has-more-columns': scrollRightAvailable }">
+                <div ref="matrixViewport" class="matrix-scroll"
+                  :class="{ 'is-scrolled': scrollLeftAvailable }" :tabindex="hasHorizontalOverflow ? 0 : -1"
+                  :style="{ '--matrix-empty-rows': Math.min(roster.length, matrixSize) - matrixRows.length }"
+                  aria-label="作业矩阵，可横向滚动查看更多作业" @scroll.passive="updateColumnNavigation">
+                  <table class="matrix">
+                    <colgroup><col class="student-width"><col class="assignment-width" v-for="column in matrixColumns" :key="column.assignment.id"><col></colgroup>
+                    <thead>
+                      <tr>
+                        <th scope="col" class="sticky"><span class="student-header">学员</span></th>
+                        <th v-for="{ assignment, awaitingCompletion, awaitingGrading } in matrixColumns"
+                          :key="assignment.id" scope="col" class="assignment-heading">
+                          <a class="assignment-title" :href="detailHref(assignment)" :title="assignment.title"
+                            @click="openHomeworkPage($event, detailHref(assignment))">{{ assignment.title }}</a>
+                          <div class="assignment-meta">
+                            <span :class="{ 'stage-attribute': assignment.attribute === 'stage' }">{{ assignment.attributeName }}</span>
+                            <span class="assignment-creator" :title="'布置人：' + assignment.creatorName">· {{ assignment.creatorName }}</span>
+                            <time v-if="assignment.endTime" class="assignment-deadline"
+                              :datetime="assignment.endTime.slice(0, 10)" :title="'截止日期：' + assignment.endTime.slice(0, 10)">
+                              截止 {{ assignment.endTime.slice(5, 10) }}
+                            </time>
+                          </div>
+                          <div class="assignment-pending">
+                            <span title="收到作业且尚未完成的在班学员"><strong>{{ awaitingCompletion }}</strong> 人待完成</span>
+                            <span :class="{ 'awaiting-grading': awaitingGrading > 0 }"
+                              title="已完成且未批改的在班学员"><strong>{{ awaitingGrading }}</strong> 人待批改</span>
+                          </div>
+                        </th>
+                        <th scope="col" aria-hidden="true"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="row in matrixRows" :key="row.student.studentId">
+                        <th scope="row" class="sticky">
+                          <div class="matrix-student-name" :title="row.student.studentName">{{ row.student.studentName }}</div>
+                          <div class="matrix-student-no">{{ row.student.studentNo }}</div>
+                        </th>
+                        <td v-for="{ assignment, record, reportLink, subjectScores } in row.cells" :key="assignment.id">
+                          <el-tooltip v-if="record" :disabled="record.finishStatus !== 2" effect="light" placement="top"
+                            :trigger="['hover', 'focus']" :trigger-keys="[]" :show-after="160" :hide-after="0"
+                            :persistent="false" popper-class="record-tooltip">
+                            <template #content>
+                              <dl class="record-tooltip-info">
+                                <div><dt>提交时间</dt><dd>{{ record.finishTime || '—' }}</dd></div>
+                                <div v-if="subjectScores.length">
+                                  <dt>分科成绩</dt>
+                                  <dd class="record-tooltip-scores">
+                                    <span v-for="subject in subjectScores" :key="subject.subjectName">
+                                      {{ subject.subjectName }} <strong :class="{ 'pending-subject': subjectScoreText(subject) === '待批改' }">{{ subjectScoreText(subject) }}</strong>
+                                    </span>
+                                  </dd>
+                                </div>
+                              </dl>
+                              <p v-if="!reportLink" class="report-unavailable">暂无可查看的报告</p>
+                            </template>
+                            <component :is="reportLink ? 'a' : 'div'" class="record-cell" :class="{ 'record-link': reportLink }"
+                              :href="reportLink || undefined" :tabindex="!reportLink && record.finishStatus === 2 ? 0 : undefined"
+                              :aria-label="reportLink ? recordTitle(assignment, row.student, record) + ' · 查看作业详细报告' : undefined"
+                              @click="openHomeworkPage($event, reportLink)">
+                              <strong v-if="scoreText(record.score) !== '--'" class="record-score">{{ scoreText(record.score) }}</strong>
+                              <span v-if="record.finishStatus === 2" class="record-state"
+                                :class="record.gradingStatus === 2 ? 'is-graded' : 'needs-grading'">
+                                已完成 · {{ record.gradingStatus === 2 ? '已批改' : '未批改' }}
+                              </span>
+                              <span v-else class="record-state" :class="{ 'is-started': record.finishStatus === 1 }">
+                                {{ finishLabels[record.finishStatus] }}
+                              </span>
+                            </component>
+                          </el-tooltip>
+                          <div v-else class="unassigned-cell" title="未布置给该学员">
+                            <span aria-hidden="true">—</span> 未布置
+                          </div>
+                        </td>
+                        <td aria-hidden="true"></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <el-empty v-else :image-size="96" :description="matrixEmptyText">
+                <el-button v-if="isFiltered && roster.length && classAssignments.length" @click="resetFilters">重置筛选</el-button>
+              </el-empty>
+
+              <footer v-if="roster.length && matrixColumns.length" class="matrix-footer">
+                <div class="matrix-footer-note">
+                  <div v-if="hasHorizontalOverflow" class="column-navigation" role="group" aria-label="横向查看作业">
+                    <el-button size="small" :disabled="!scrollLeftAvailable" aria-label="向左查看作业"
+                      title="向左查看作业" @click="scrollColumns(-1)"><demo-icon name="arrow-left"></demo-icon></el-button>
+                    <el-button size="small" :disabled="!scrollRightAvailable" aria-label="向右查看作业"
+                      title="向右查看作业" @click="scrollColumns(1)"><demo-icon name="arrow-right"></demo-icon></el-button>
+                  </div>
+                  <span>按在班且收到作业的学员统计</span>
+                </div>
+                <div class="matrix-pagination">
+                  <span class="matrix-range">{{ matrixFirstStudent }}–{{ matrixLastStudent }} / {{ roster.length }} 位</span>
+                  <el-select :model-value="matrixSize" class="matrix-page-size" size="small" aria-label="每页学员人数"
+                    @change="changeMatrixSize">
+                    <el-option v-for="size in matrixPageSizes" :key="size" :label="size + ' 位/页'" :value="size"></el-option>
+                  </el-select>
+                  <el-pagination v-if="roster.length > matrixSize" :current-page="matrixPage" :page-size="matrixSize"
+                    background small :pager-count="5" :total="roster.length" layout="prev, pager, next"
+                    @update:current-page="changeMatrixPage">
+                  </el-pagination>
+                </div>
+              </footer>
+            </section>
+          </template>
+
+          <section v-else-if="route.view === 'report'" aria-label="作业详细报告">
+            <div class="detail-back">
+              <el-button link type="primary" @click="backFromReport">
+                <demo-icon name="back"></demo-icon><span>{{ reportBackLabel }}</span>
+              </el-button>
+            </div>
+            <template v-if="activeReport">
+              <el-card class="content-card" shadow="never" :body-style="compactBody">
+                <div class="detail-heading">
+                  <h1 ref="detailHeading" tabindex="-1">{{ detailAssignment.title }}</h1>
+                  <el-tag size="small" :type="activeReport.gradingStatus === 2 ? 'success' : 'warning'" effect="light">
+                    {{ activeReport.gradingStatus === 2 ? '已批改' : '未批改' }}
+                  </el-tag>
+                </div>
+                <dl class="report-metadata">
+                  <div><dt>学员</dt><dd>{{ activeReport.studentName }}</dd></div>
+                  <div><dt>学员号</dt><dd>{{ activeReport.studentSno }}</dd></div>
+                  <div><dt>提交时间</dt><dd>{{ activeReport.finishTime || '—' }}</dd></div>
+                  <div v-if="activeReport.gradingTime"><dt>批改时间</dt><dd>{{ activeReport.gradingTime }}</dd></div>
+                </dl>
+              </el-card>
+              <el-card class="content-card" shadow="never" :body-style="compactBody">
+                <template #header><h2 class="panel-title">作答结果</h2></template>
+                <div class="report-overall"><span>总分</span><strong>{{ scoreText(activeReport.score) === '--' ? '—' : scoreText(activeReport.score) }}</strong></div>
+                <el-table v-if="activeReport.subjectScores?.length" :data="activeReport.subjectScores" border stripe>
+                  <el-table-column prop="subjectName" label="科目" min-width="112"></el-table-column>
+                  <el-table-column label="成绩" min-width="100" align="center">
+                    <template #default="{ row }"><span :class="{ 'pending-subject': subjectScoreText(row) === '待批改' }">{{ subjectScoreText(row) }}</span></template>
+                  </el-table-column>
+                </el-table>
+              </el-card>
+            </template>
+            <el-card v-else shadow="never"><el-empty description="暂无可查看的报告"></el-empty></el-card>
+          </section>
+
+          <section v-else aria-label="作业详情">
+            <div class="detail-back">
+              <el-button link type="primary" @click="backToClass">
+                <demo-icon name="back"></demo-icon><span>返回班级管理</span>
+              </el-button>
+            </div>
+            <template v-if="detailAssignment">
+              <el-card class="content-card" shadow="never" :body-style="compactBody">
+                <div class="detail-header">
+                  <div class="detail-heading">
+                    <h1 ref="detailHeading" tabindex="-1">{{ detailAssignment.title }}</h1>
+                    <el-tag size="small" type="success" effect="light">已发布</el-tag>
+                  </div>
+                  <div class="detail-actions">
+                    <el-button @click="openAssign(detailAssignment)">再次布置</el-button>
+                    <el-button type="primary" @click="showAssignmentPreview(detailAssignment.title)">预览</el-button>
+                  </div>
+                </div>
+                <div class="detail-meta">
+                  <div><span>时间：</span>{{ detailAssignment.startTime }} – {{ detailAssignment.endTime }}</div>
+                  <div class="meta-row">
+                    <span><i>作业类型：</i>{{ detailAssignment.typeName }}</span><span><i>作业属性：</i>{{ detailAssignment.attributeName }}</span>
+                    <span><i>科目分类：</i>{{ detailAssignment.subjectCateName }}</span><span><i>科目：</i>{{ detailAssignment.subject }}</span>
+                    <span v-if="detailAssignment.countdown"><i>倒计时：</i>{{ detailAssignment.countdown }}</span>
+                  </div>
+                  <div class="meta-row">
+                    <span><i>参与人数：</i>{{ detailSummary.total }} 人</span>
+                    <span v-if="detailAssignment.questionCount"><i>题目数量：</i>{{ detailAssignment.questionCount }}</span>
+                    <span><i>完成情况：</i>{{ detailSummary.finished }}/{{ detailSummary.total }}</span>
+                    <span><i>批改情况：</i>{{ detailSummary.graded }}/{{ detailSummary.total }}</span>
+                  </div>
+                  <div class="meta-row">
+                    <span><i>班号：</i>{{ detailAssignment.classNo }}</span><span><i>布置人：</i>{{ detailAssignment.creatorName }}</span>
+                    <span><i>批改人：</i>{{ detailAssignment.teacherNames.join('、') }}</span>
+                  </div>
+                </div>
+              </el-card>
+
+              <el-card class="content-card" shadow="never" :body-style="compactBody">
+                <template #header>
+                  <div class="panel-heading detail-panel-heading">
+                    <h2 class="panel-title">参与学生</h2>
+                    <el-button circle size="small" title="刷新列表" aria-label="刷新列表" @click="resetDetailFilters">
+                      <demo-icon name="refresh"></demo-icon>
+                    </el-button>
+                  </div>
+                </template>
+                <div class="detail-filters">
+                  <label>
+                    完成状态
+                    <el-select v-model="detailFilters.finish" class="detail-select" clearable placeholder="全部">
+                      <el-option v-for="(label, value) in finishLabels" :key="value" :label="label" :value="value"></el-option>
+                    </el-select>
+                  </label>
+                  <label>
+                    批改状态
+                    <el-select v-model="detailFilters.grading" class="detail-select" clearable placeholder="全部">
+                      <el-option label="未批改" :value="0"></el-option>
+                      <el-option label="已批改" :value="2"></el-option>
+                    </el-select>
+                  </label>
+                </div>
+                <el-table :data="detailRows" border stripe row-key="studentId" :row-class-name="detailRowClass"
+                  empty-text="没有匹配的学员">
+                  <el-table-column label="学生" min-width="170">
+                    <template #default="{ row }">
+                      <div class="detail-student" :data-detail-student="row.studentId">
+                        <el-avatar :size="32">{{ row.studentName.slice(0, 1) }}</el-avatar>
+                        <span>{{ row.studentName }}</span>
+                      </div>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="学员号" prop="studentSno" width="126" align="center"></el-table-column>
+                  <el-table-column label="完成状态" width="100" align="center">
+                    <template #default="{ row }">
+                      <el-tag size="small" effect="light" :type="finishTags[row.finishStatus]">{{ finishLabels[row.finishStatus] }}</el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="批改状态" width="100" align="center">
+                    <template #default="{ row }">{{ row.gradingStatus === 2 ? '已批改' : '未批改' }}</template>
+                  </el-table-column>
+                  <el-table-column label="得分" width="80" align="center">
+                    <template #default="{ row }">{{ scoreText(row.score) }}</template>
+                  </el-table-column>
+                  <el-table-column label="完成时间" min-width="146" align="center">
+                    <template #default="{ row }">{{ row.finishTime || '--' }}</template>
+                  </el-table-column>
+                  <el-table-column label="批改时间" min-width="146" align="center">
+                    <template #default="{ row }">{{ row.gradingTime || '--' }}</template>
+                  </el-table-column>
+                  <el-table-column label="操作" width="150" align="center" fixed="right">
+                    <template #default="{ row }">
+                      <el-button v-if="reportHref(detailAssignment, row)" tag="a" type="primary" link
+                        :href="reportHref(detailAssignment, row)" @click="openHomeworkPage($event, reportHref(detailAssignment, row))">
+                        查看作业详情报告
+                      </el-button>
+                      <el-button v-else type="primary" link disabled>查看作业详情报告</el-button>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </el-card>
+            </template>
+            <el-card v-else shadow="never"><el-empty description="作业不存在或无权限查看"></el-empty></el-card>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <el-drawer v-model="assignVisible" title="布置作业" size="90%" class="assign-drawer" destroy-on-close>
+      <el-form :model="assignForm" label-width="95px" @submit.prevent="publishAssignment">
+        <div class="assign-subject">
+          <el-form-item label="科目分类" required>
+            <el-select v-model="assignForm.subjectCateName" aria-label="科目分类" style="width: 230px">
+              <el-option label="雅思" value="雅思"></el-option>
+            </el-select>
+          </el-form-item>
+        </div>
+        <el-tabs v-model="assignForm.type">
+          <el-tab-pane v-for="item in assignmentTypes" :key="item.value" :name="item.value" :label="item.label"></el-tab-pane>
+        </el-tabs>
+        <div class="assign-layout">
+          <div class="assign-fields">
+            <el-form-item label="作业标题" required>
+              <el-input v-model="assignForm.title" placeholder="请输入作业标题" maxlength="100" aria-label="作业标题"></el-input>
+            </el-form-item>
+            <el-form-item label="作业属性" required>
+              <el-select v-model="assignForm.attribute" aria-label="布置作业属性" style="width: 100%">
+                <el-option v-for="item in attributes" :key="item.value" :value="item.value" :label="item.label"></el-option>
+              </el-select>
+            </el-form-item>
+            <el-form-item label="班级" required>
+              <el-select v-model="assignForm.classId" filterable aria-label="布置作业班级" style="width: 100%" @change="onAssignClassChange">
+                <el-option v-for="item in classes" :key="item.classId" :value="item.classId" :label="item.classNo"></el-option>
+              </el-select>
+            </el-form-item>
+            <el-form-item label="布置对象" required>
+              <el-radio-group v-model="assignForm.scope">
+                <el-radio value="all">全班学员</el-radio><el-radio value="selected">部分学员</el-radio>
+              </el-radio-group>
+              <el-select v-if="assignForm.scope === 'selected'" v-model="assignForm.studentIds" multiple filterable collapse-tags
+                placeholder="请选择学员" aria-label="选择布置的学员" :no-data-text="'暂无在班学员'" style="width: 100%">
+                <el-option v-for="student in assignStudents" :key="student.studentId" :value="student.studentId"
+                  :label="student.studentName + ' · ' + student.studentNo"></el-option>
+              </el-select>
+              <small v-else class="assign-roster-count">当前在班 {{ assignStudents.length }} 人</small>
+            </el-form-item>
+            <el-form-item v-if="assignForm.attribute === 'stage'" label="关联课程" required>
+              <el-select v-model="assignForm.lesson" placeholder="请选择课程" aria-label="关联课程" style="width: 100%">
+                <el-option label="第 3 次课（示例）" value="demo-lesson-3"></el-option>
+                <el-option label="第 6 次课（示例）" value="demo-lesson-6"></el-option>
+              </el-select>
+            </el-form-item>
+            <el-form-item label="批改老师" required>
+              <el-select v-model="assignForm.grader" filterable aria-label="批改老师" style="width: 100%">
+                <el-option v-for="teacher in allTeachers" :key="teacher.id" :value="teacher.id" :label="teacher.name"></el-option>
+              </el-select>
+            </el-form-item>
+            <el-form-item label="作业时间" required>
+              <el-date-picker v-model="assignForm.dates" type="datetimerange" start-placeholder="开始时间"
+                end-placeholder="结束时间" range-separator="–" format="MM-DD HH:mm"
+                value-format="YYYY-MM-DD HH:mm" :default-value="calendarMonth" aria-label="布置作业时间"
+                style="width: 100%">
+              </el-date-picker>
+            </el-form-item>
+          </div>
+          <div class="assign-content">
+            <section v-if="assignForm.type === 'custom'">
+              <h2 class="panel-title">作业内容</h2>
+              <el-input v-model="assignForm.customContent" type="textarea" :rows="6" maxlength="500"
+                aria-label="作业内容" placeholder="请输入作业内容"></el-input>
+            </section>
+            <section v-else>
+              <h2 class="panel-title">选择{{ assignmentContentLabel }}</h2>
+              <el-table :data="assignmentContents[assignForm.type]" border stripe>
+                <el-table-column prop="title" label="名称" min-width="190"></el-table-column>
+                <el-table-column prop="subject" label="科目" width="80"></el-table-column>
+                <el-table-column prop="count" label="题数" width="65" align="center"></el-table-column>
+                <el-table-column label="操作" width="78" align="center">
+                  <template #default="{ row }">
+                    <el-button link :type="assignForm.contentId === row.id ? 'success' : 'primary'"
+                      :aria-pressed="assignForm.contentId === row.id"
+                      @click="assignForm.contentId = assignForm.contentId === row.id ? '' : row.id">
+                      {{ assignForm.contentId === row.id ? '已选' : '选择' }}
+                    </el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </section>
+          </div>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="assignVisible = false">取 消</el-button>
+        <el-button @click="showAssignmentPreview(assignForm.title)">预 览</el-button>
+        <el-button type="primary" @click="publishAssignment">发 布</el-button>
+      </template>
+    </el-drawer>
+  </div>
+</body>
+</html>
