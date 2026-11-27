@@ -101,8 +101,8 @@
                   </el-select>
                 </div>
                 <el-tabs v-if="selectedClass" v-model="activeTab" class="class-tabs" @tab-change="onTabChange">
-                  <el-tab-pane label="班级概览" name="overview"></el-tab-pane>
                   <el-tab-pane label="班级作业" name="homework"></el-tab-pane>
+                  <el-tab-pane label="班级概览" name="overview"></el-tab-pane>
                 </el-tabs>
                 <el-button v-if="selectedClass" class="assign-button" type="primary" @click="openAssign()">
                   <demo-icon name="document-add"></demo-icon><span>布置作业</span>
