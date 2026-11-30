@@ -7,13 +7,13 @@
   <title>班级管理 · 新航道4R系统</title>
   <link rel="icon" href="./assets/logo.png">
   <link rel="stylesheet" href="./vendor/element-plus.css">
-  <link rel="stylesheet" href="./styles.css?v=f3eb07c2c5b7">
+  <link rel="stylesheet" href="./styles.css?v=9c37f34e1514">
   <script defer src="./vendor/vue.global.prod.js"></script>
   <script defer src="./vendor/element-plus.min.js"></script>
   <script defer src="./vendor/element-plus.zh-cn.min.js"></script>
-  <script defer src="./assets/icons.js?v=f3eb07c2c5b7"></script>
-  <script defer src="./data.js?v=f3eb07c2c5b7"></script>
-  <script defer src="./app.js?v=f3eb07c2c5b7"></script>
+  <script defer src="./assets/icons.js?v=9c37f34e1514"></script>
+  <script defer src="./data.js?v=9c37f34e1514"></script>
+  <script defer src="./app.js?v=9c37f34e1514"></script>
 </head>
 <body>
   <noscript>请启用 JavaScript 以查看班级管理 Demo。</noscript>
@@ -137,9 +137,6 @@
                   </div>
                 </template>
                 <el-table :data="overviewStudents" border stripe empty-text="暂无在班学员">
-                  <el-table-column label="序号" width="62" align="center">
-                    <template #default="{ $index }">{{ (overviewPage - 1) * overviewSize + $index + 1 }}</template>
-                  </el-table-column>
                   <el-table-column prop="studentName" label="姓名" min-width="108" show-overflow-tooltip></el-table-column>
                   <el-table-column prop="studentNo" label="学员号" min-width="126"></el-table-column>
                 </el-table>
@@ -352,14 +349,11 @@
               </el-empty>
 
               <footer v-if="roster.length && matrixColumns.length" class="matrix-footer">
-                <div class="matrix-footer-note">
-                  <div v-if="hasHorizontalOverflow" class="column-navigation" role="group" aria-label="横向查看作业">
-                    <el-button size="small" :disabled="!scrollLeftAvailable" aria-label="向左查看作业"
-                      title="向左查看作业" @click="scrollColumns(-1)"><demo-icon name="arrow-left"></demo-icon></el-button>
-                    <el-button size="small" :disabled="!scrollRightAvailable" aria-label="向右查看作业"
-                      title="向右查看作业" @click="scrollColumns(1)"><demo-icon name="arrow-right"></demo-icon></el-button>
-                  </div>
-                  <span>按在班且收到作业的学员统计</span>
+                <div v-if="hasHorizontalOverflow" class="column-navigation" role="group" aria-label="横向查看作业">
+                  <el-button size="small" :disabled="!scrollLeftAvailable" aria-label="向左查看作业"
+                    title="向左查看作业" @click="scrollColumns(-1)"><demo-icon name="arrow-left"></demo-icon></el-button>
+                  <el-button size="small" :disabled="!scrollRightAvailable" aria-label="向右查看作业"
+                    title="向右查看作业" @click="scrollColumns(1)"><demo-icon name="arrow-right"></demo-icon></el-button>
                 </div>
                 <div class="matrix-pagination">
                   <span class="matrix-range">{{ matrixFirstStudent }}–{{ matrixLastStudent }} / {{ roster.length }} 位</span>

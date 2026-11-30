@@ -18,7 +18,7 @@ const demoData = (() => {
     {
       classId: 'demo-class-2', classNo: 'VYQHZDNT261109', className: '雅思阅读强化 1109 班',
       orgName: '北京学校', campusName: '国贸校区', businessModeName: '雅思',
-      headTeacherName: '陈雨桐'
+      headTeacherName: '陈雨桐', planningAssistantName: '许亦凡'
     },
     {
       classId: 'demo-class-3', classNo: 'VYJJZDNT261201',

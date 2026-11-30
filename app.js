@@ -15,7 +15,8 @@ const menu = [
 ]
 
 const teachingRoles = [
-  { key: 'headTeacherName', role: '任课教师' },
+  { key: 'headTeacherName', role: '授课老师' },
+  { key: 'planningAssistantName', role: '规划助教' },
   { key: 'academicAssistantName', role: '学术助教' }
 ]
 
@@ -220,7 +221,7 @@ const app = createApp({
     const collapsed = ref(false)
     const roster = computed(() => selectedClass.value?.students ?? [])
     const teachingStaff = computed(() => teachingRoles
-      .map(({ role, key }) => ({ role, name: selectedClass.value?.[key] }))
+      .map(({ role, key }) => ({ role, name: selectedClass.value?.[key]?.trim() }))
       .filter(({ name }) => name))
 
     const titleInput = ref('')
