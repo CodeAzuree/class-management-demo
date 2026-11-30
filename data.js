@@ -52,10 +52,11 @@ const demoData = (() => {
   }
 
   const definitions = [
+    ['109', 0, '雅思听力专项 · 表格填空', 'normal', 2, '听力', '2026-12-03', 'N X N N N N N N N N N N N N', { createTime: '2026-11-23 09:00' }],
     ['108', 0, '剑桥雅思19 Test 2 Section 1 (Guitar Group)', 'normal', 0, '听力', '2026-11-24', '8.5 P S 7 N 6.5 S 8.5 N 7.5 8 N P 6', { endTime: '2026-11-26 23:59' }],
-    ['107', 0, '2026年11月第3套 Reading / Router · Complete the Summary', 'normal', 1, '阅读', '2026-11-22', '7 7.5 0 P S 8 N 6.5 7 N 8 P 6.5 S'],
+    ['107', 0, '2026年11月第3套 Reading / Router · Complete the Summary', 'normal', 1, '阅读', '2026-11-22', '7 7.5 0 P S 8 N 6.5 7 N 8 P 6.5 S', { createTime: '2026-11-18 08:00' }],
     ['106', 0, '雅思听读阶段测试 · 剑桥雅思12 Test 6', 'stage', 0, '听力、阅读', '2026-11-20', '6.5 7 7.5 8 6.5 7 S 7.5 P 8 7 N S 7'],
-    ['105', 0, '剑桥雅思14 / Test 1 – Part 2 · 配对练习', 'normal', 2, '听力', '2026-11-18', '8 X P 7 X 0 7.5 X N 6.5 X 8.5 S X', { typeName: '题型训练' }],
+    ['105', 0, '剑桥雅思14 / Test 1 – Part 2 · 配对练习', 'normal', 2, '听力', '2026-11-18', '8 X P 7 X 0 7.5 X N 6.5 X 8.5 S X', { typeName: '题型训练', endTime: '2026-11-23 23:59' }],
     ['104', 0, '剑桥雅思19 Test 1 Section 1 (Hinchbrook Country Park)', 'normal', 0, '听力', '2026-11-16', '8 6.5 7 7.5 6.5 8 7 8 7.5 7 7 8 7.5 7.5'],
     ['103', 0, '2026年11月第2套 Reading · 判断题与定位练习', 'normal', 1, '阅读', '2026-11-14', '6.5 7.5 7 8 S 6.5 7 8 S 6.5 8 7.5 7 7', { typeName: '题型训练', subjectCateName: '留学预备' }],
     ['102', 0, '雅思阅读阶段测试 · 剑桥雅思17 Test 2', 'stage', 1, '阅读', '2026-11-11', '7.5 7 6.5 7 8 6.5 7.5 8 7 7.5 6.5 8 7 7'],
@@ -105,7 +106,7 @@ const demoData = (() => {
     const assignedStudents = people.filter((_, index) => codes[index] !== 'X')
     const records = Object.fromEntries(people.flatMap((student, index) => {
       const code = codes[index] ?? 'N'
-      // “未开始”的已布置学员尚无答题记录，由展示层根据布置名单回填。
+      // 尚无答题记录的已布置学员由展示层根据布置名单回填。
       return code === 'X' || code === 'N' ? [] : [[student.studentId, recordFor(student, code, id, subject, date, index)]]
     }))
 

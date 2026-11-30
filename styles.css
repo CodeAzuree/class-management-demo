@@ -12,6 +12,7 @@
   --matrix-student-width: 156px;
   --matrix-assignment-width: 210px;
   --matrix-row-height: 66px;
+  --pending-grading-color: #bd4900;
 }
 
 * { box-sizing: border-box; }
@@ -226,8 +227,22 @@ a { color: var(--el-color-primary); }
   gap: 8px 12px;
 }
 
-.matrix-controls { flex: none; padding: 12px 16px; }
-.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.matrix-controls { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 16px; }
+.filters { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.matrix-display-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; }
+.matrix-sort { flex: none; }
+.matrix-status-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: help;
+}
+.matrix-status-trigger:is(:hover, :focus-visible) { color: var(--el-color-primary); }
+.matrix-status-trigger:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; border-radius: 2px; }
 .title-filter { width: 210px; }
 .title-search-button {
   display: grid;
@@ -246,7 +261,7 @@ a { color: var(--el-color-primary); }
 .title-search-button:hover { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
 .title-search-button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -1px; }
 .creator-filter { width: 164px; }
-.attribute-filter { width: 132px; }
+.attribute-filter, .matrix-sort { width: 132px; }
 .date-filter {
   display: flex;
   align-items: center;
@@ -347,7 +362,7 @@ a { color: var(--el-color-primary); }
 .assignment-meta {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 6px;
   margin-top: 4px;
   color: var(--el-text-color-secondary);
   font-size: 11px;
@@ -357,8 +372,8 @@ a { color: var(--el-color-primary); }
 }
 .assignment-meta .stage-attribute { color: #337ecc; font-weight: 600; }
 .assignment-creator { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.assignment-deadline { flex: none; color: var(--el-text-color-regular); font-variant-numeric: tabular-nums; }
-.assignment-deadline::before { margin-right: 4px; color: var(--el-text-color-secondary); content: "·"; }
+.assignment-deadline { flex: none; color: var(--el-text-color-regular); font-variant-numeric: tabular-nums; cursor: help; }
+.assignment-deadline:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 1px; border-radius: 2px; }
 .assignment-pending {
   display: flex;
   align-items: center;
@@ -371,7 +386,7 @@ a { color: var(--el-color-primary); }
   font-variant-numeric: tabular-nums;
 }
 .assignment-pending > span + span { padding-left: 8px; border-left: 1px solid var(--el-border-color-light); }
-.assignment-pending .awaiting-grading { color: #936017; }
+.assignment-column-state { color: var(--el-text-color-secondary); }
 
 .record-cell, .unassigned-cell {
   display: flex;
@@ -402,20 +417,32 @@ a { color: var(--el-color-primary); }
   white-space: nowrap;
 }
 .record-state::before { width: 5px; height: 5px; border-radius: 50%; background: var(--el-text-color-placeholder); content: ""; }
-.record-state.is-graded::before { background: var(--el-color-success); }
+.record-state.not-open::before { content: none; }
 .record-state.is-started { color: #337ecc; }
 .record-state.is-started::before { background: var(--el-color-primary); }
-.record-state.needs-grading { color: #936017; }
-.record-state.needs-grading::before { background: var(--el-color-warning); }
+.assignment-pending .awaiting-grading, .record-state.needs-grading, .pending-subject { color: var(--pending-grading-color); }
+.record-state.needs-grading::before { background: currentColor; }
 .unassigned-cell { flex-direction: row; gap: 4px; color: var(--el-text-color-secondary); font-size: 12px; }
-.record-tooltip.el-popper { max-width: min(310px, calc(100vw - 24px)); padding: 9px 12px; }
-.record-tooltip-info, .report-metadata { display: grid; gap: 6px; margin: 0; }
-.record-tooltip-info > div, .report-metadata > div { display: flex; align-items: baseline; gap: 10px; }
-.record-tooltip-info dt, .report-metadata dt { flex: none; color: var(--el-text-color-secondary); }
-.record-tooltip-info dd, .report-metadata dd { margin: 0; color: var(--el-text-color-primary); font-variant-numeric: tabular-nums; }
+.matrix-status-popper.el-popper { width: min(400px, calc(100vw - 24px)); padding: 12px; }
+.matrix-status-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.matrix-status-table :is(th, td) { padding: 7px 9px; border: 1px solid var(--el-border-color-lighter); text-align: left; }
+.matrix-status-table thead { background: var(--el-fill-color-light); }
+.matrix-status-table tbody th { width: 86px; font-weight: 400; }
+.matrix-status-table .record-score { font-size: 14px; }
+.matrix-status-unassigned { color: var(--el-text-color-secondary); }
+.record-tooltip.el-popper, .assignment-date-tooltip.el-popper { max-width: min(310px, calc(100vw - 24px)); padding: 9px 12px; }
+.matrix-tooltip-info, .report-metadata { display: grid; gap: 6px; margin: 0; }
+.matrix-tooltip-info > div, .report-metadata > div { display: flex; align-items: baseline; gap: 10px; }
+.matrix-tooltip-info dt, .report-metadata dt { flex: none; color: var(--el-text-color-secondary); }
+.matrix-tooltip-info dd, .report-metadata dd { margin: 0; color: var(--el-text-color-primary); font-variant-numeric: tabular-nums; }
 .record-tooltip-scores { display: flex; flex-wrap: wrap; gap: 3px 10px; }
 .record-tooltip-scores > span { white-space: nowrap; }
-.pending-subject { color: #936017; }
 .report-unavailable { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--el-border-color-light); color: var(--el-text-color-regular); }
 
 .pagination-row {

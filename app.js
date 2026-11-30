@@ -1,4 +1,4 @@
-const { createApp, computed, nextTick, onMounted, reactive, ref, watch } = Vue
+const { createApp, computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } = Vue
 const { ElMessage, ElMessageBox } = ElementPlus
 
 const menu = [
@@ -41,8 +41,15 @@ const assignmentContents = {
   ]
 }
 
-const finishLabels = ['未开始', '进行中', '已完成']
+const finishLabels = ['未开始', '待完成', '已完成']
 const finishTags = ['info', 'warning', 'success']
+const matrixCellStates = {
+  graded: { label: '8.50', explanation: '学员已完成作业，老师已批改。无成绩时显示「—」。' },
+  'not-open': { label: '未开始', explanation: '尚未到作业开始时间，整列显示「未开始」。' },
+  'is-started': { label: '待完成', explanation: '已到开始时间，学员尚未完成作业。' },
+  'needs-grading': { label: '待批改', explanation: '学员已完成作业，老师尚未批改。' },
+  unassigned: { label: '未布置', explanation: '该学员未收到这份作业。' }
+}
 const pageSizes = [10, 20, 50]
 const matrixPageSizes = [5, 10, 20]
 const calendarMonth = new Date(2026, 10, 1)
@@ -61,6 +68,30 @@ const matrixGradingFilters = [
   { value: 'partial', label: '部分批改' },
   { value: 'all', label: '已批改' }
 ]
+const matrixSortOptions = [
+  { value: 'created-desc', label: '默认排序', field: 'createTime', direction: -1 },
+  { value: 'deadline-desc', label: '截止时间 ↓', field: 'endTime', direction: -1 },
+  { value: 'deadline-asc', label: '截止时间 ↑', field: 'endTime', direction: 1 },
+  { value: 'start-desc', label: '开始时间 ↓', field: 'startTime', direction: -1 },
+  { value: 'start-asc', label: '开始时间 ↑', field: 'startTime', direction: 1 }
+]
+const creationTimeFormat = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23'
+})
+const currentShanghaiYear = creationTimeFormat.format(new Date()).slice(0, 4)
+
+function compareAssignmentTime(first, second, { field, direction }) {
+  const firstTime = first[field]
+  const secondTime = second[field]
+  if (!firstTime || !secondTime) return Number(!!secondTime) - Number(!!firstTime)
+  return direction * firstTime.localeCompare(secondTime)
+}
+
+function formatAssignmentDeadline(value) {
+  if (value.slice(0, 4) !== currentShanghaiYear) return value.slice(2, 10)
+  const clock = value.slice(11, 16).replace(':', '-')
+  return clock ? value.slice(5, 10) + ' ' + clock : value.slice(5, 10)
+}
 
 function classOptionLabel({ classNo, className }) {
   return className ? classNo + ' · ' + className : classNo
@@ -71,6 +102,23 @@ function scoreText(score) {
   const number = Number(score)
   if (Number.isNaN(number)) return String(score)
   return Number.isInteger(number) ? String(number) : number.toFixed(2)
+}
+
+function isRecordGraded(record) {
+  return record.finishStatus === 2 && record.gradingStatus === 2
+}
+
+function gradedScoreText(record) {
+  return isRecordGraded(record) ? scoreText(record.score) : '--'
+}
+
+function hasAssignmentStarted(assignment, now) {
+  return !assignment.startTime || assignment.startTime.replace('T', ' ') <= now
+}
+
+function displayedFinishStatus(record, started) {
+  if (record.finishStatus === 2) return 2
+  return started ? 1 : 0
 }
 
 function completedRecord(assignment, student) {
@@ -89,11 +137,10 @@ function summarize(assignment, students) {
   const result = { total: students.length, finished: 0, graded: 0, awaitingGrading: 0 }
   for (const student of students) {
     const record = assignment.records[student.studentId]
-    if (record?.finishStatus === 2) {
-      result.finished++
-      if (record.gradingStatus !== 2) result.awaitingGrading++
-    }
-    if (record?.gradingStatus === 2) result.graded++
+    if (record?.finishStatus !== 2) continue
+    result.finished++
+    if (record.gradingStatus === 2) result.graded++
+    else result.awaitingGrading++
   }
   return result
 }
@@ -121,6 +168,7 @@ function reportHref(assignment, record) {
 }
 
 function tooltipSubjectScores(record) {
+  if (!isRecordGraded(record)) return []
   const scores = record.subjectScores ?? []
   const overall = scoreText(record.score)
   if (scores.length === 1 && overall !== '--' && overall === scoreText(scores[0].score)) return []
@@ -134,9 +182,9 @@ function subjectScoreText(subject) {
 }
 
 function recordTitle(assignment, student, record) {
-  const grade = record.gradingStatus === 2 ? '已批改' : '未批改'
-  const score = scoreText(record.score)
-  return `${student.studentName} · ${assignment.title} · ${finishLabels[record.finishStatus]} · ${grade}${score === '--' ? '' : ' · 得分 ' + score}`
+  const score = gradedScoreText(record)
+  const result = score !== '--' ? '得分 ' + score : isRecordGraded(record) ? '暂无成绩' : matrixCellStates['needs-grading'].label
+  return `${student.studentName} · ${assignment.title} · ${result}`
 }
 
 function readRoute() {
@@ -168,6 +216,7 @@ const app = createApp({
       return [orgName, campusName, businessModeName].filter(Boolean).join(' · ')
     })
     const activeTab = ref('homework')
+    const clock = ref(creationTimeFormat.format(new Date()))
     const collapsed = ref(false)
     const roster = computed(() => selectedClass.value?.students ?? [])
     const teachingStaff = computed(() => teachingRoles
@@ -176,6 +225,7 @@ const app = createApp({
 
     const titleInput = ref('')
     const filters = reactive(defaultFilters())
+    const matrixSort = ref(matrixSortOptions[0].value)
     const advancedPopover = ref(null)
     const advancedFilterCount = computed(() => [
       filters.finish, filters.grading, filters.subjectCateName, filters.typeName, filters.dates?.length
@@ -195,6 +245,7 @@ const app = createApp({
     })
     const matrixColumns = computed(() => {
       const { title, attribute, dates, dateField, subjectCateName, typeName, creator, finish, grading } = filters
+      const sort = matrixSortOptions.find(item => item.value === matrixSort.value) ?? matrixSortOptions[0]
       const keyword = title.toLowerCase()
       const currentIds = new Set(roster.value.map(student => student.studentId))
       return classAssignments.value
@@ -207,15 +258,18 @@ const app = createApp({
             && (!typeName || assignment.typeName === typeName)
             && (!creator || assignment.creator === creator)
         })
-        .sort((first, second) => second.startTime.localeCompare(first.startTime))
+        .sort((first, second) => compareAssignmentTime(first, second, sort))
         .flatMap(assignment => {
           const students = assignment.assignedStudents.filter(student => currentIds.has(student.studentId))
           const { total, finished, graded, awaitingGrading } = summarize(assignment, students)
-          const awaitingCompletion = total - finished
+          const started = hasAssignmentStarted(assignment, clock.value)
+          const awaitingCompletion = started ? total - finished : 0
           if (!matchesMatrixStatus(finish, finished, total, awaitingCompletion)
             || !matchesMatrixStatus(grading, graded, total, awaitingGrading)) return []
+          const columnState = !started ? 'scheduled' : total > 0 && graded === total ? 'graded' : 'in-progress'
           return [{
             assignment,
+            columnState,
             currentAssignedIds: new Set(students.map(student => student.studentId)),
             awaitingCompletion,
             awaitingGrading
@@ -233,13 +287,18 @@ const app = createApp({
     const matrixLastStudent = computed(() => Math.min(matrixPage.value * matrixSize.value, roster.value.length))
     const matrixRows = computed(() => pageOf(roster.value, matrixPage.value, matrixSize.value).map(student => ({
       student,
-      cells: matrixColumns.value.map(({ assignment, currentAssignedIds }) => {
-        const record = currentAssignedIds.has(student.studentId) ? completedRecord(assignment, student) : null
+      cells: matrixColumns.value.map(({ assignment, columnState, currentAssignedIds }) => {
+        if (columnState === 'scheduled') return { assignment, state: 'not-open' }
+        if (!currentAssignedIds.has(student.studentId)) return { assignment, state: 'unassigned' }
+        const record = completedRecord(assignment, student)
+        const state = record.finishStatus === 2 ? (isRecordGraded(record) ? 'graded' : 'needs-grading') : 'is-started'
         return {
           assignment,
           record,
+          state,
+          score: gradedScoreText(record),
           reportLink: reportHref(assignment, record),
-          subjectScores: record ? tooltipSubjectScores(record) : []
+          subjectScores: tooltipSubjectScores(record)
         }
       })
     })))
@@ -300,6 +359,7 @@ const app = createApp({
     }
 
     watch(filters, resetMatrixPage)
+    watch(matrixSort, resetMatrixPosition)
 
     function onClassChange() {
       overviewPage.value = 1
@@ -367,10 +427,18 @@ const app = createApp({
     const reportBackLabel = computed(() => route.value.view === 'report' && history.state?.fromDetailDemo
       ? '返回作业详情' : '返回班级管理')
     const detailSummary = computed(() => summarize(detailAssignment.value, detailAssignment.value.assignedStudents))
-    const detailRows = computed(() => (detailAssignment.value?.assignedStudents ?? [])
-      .map(student => completedRecord(detailAssignment.value, student))
-      .filter(record => (detailFilters.finish == null || record.finishStatus === detailFilters.finish)
-        && (detailFilters.grading == null || record.gradingStatus === detailFilters.grading)))
+    const detailRows = computed(() => {
+      const assignment = detailAssignment.value
+      if (!assignment) return []
+      const started = hasAssignmentStarted(assignment, clock.value)
+      return assignment.assignedStudents
+        .map(student => {
+          const record = completedRecord(assignment, student)
+          return { ...record, shownFinishStatus: displayedFinishStatus(record, started) }
+        })
+        .filter(record => (detailFilters.finish == null || record.shownFinishStatus === detailFilters.finish)
+          && (detailFilters.grading == null || record.gradingStatus === detailFilters.grading))
+    })
 
     function resetDetailFilters() {
       detailFilters.finish = null
@@ -416,11 +484,14 @@ const app = createApp({
       })
     }
 
+    let clockTimer
     onMounted(() => {
       updateRoute({ initial: true })
       window.addEventListener('popstate', () => updateRoute())
       window.addEventListener('hashchange', () => updateRoute())
+      clockTimer = window.setInterval(() => { clock.value = creationTimeFormat.format(new Date()) }, 1000)
     })
+    onUnmounted(() => window.clearInterval(clockTimer))
 
     function openHomeworkPage(event, href) {
       if (!href || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -514,6 +585,7 @@ const app = createApp({
         subjectCateName: assignForm.subjectCateName,
         subject: selection?.subject ?? '—',
         questionCount: selection?.count ?? 0,
+        createTime: creationTimeFormat.format(new Date()),
         startTime,
         endTime,
         publishStatus: 1,
@@ -537,12 +609,14 @@ const app = createApp({
       teachingStaff, overviewPage, overviewSize, overviewStudents, matrixPage, matrixSize,
       pageSizes, matrixPageSizes, changeMatrixSize, changeMatrixPage, calendarMonth, compactBody, onClassChange, onTabChange,
       titleInput, filters, attributes, teachers, searchHomework, clearHomeworkTitle, resetFilters, isFiltered, classAssignments,
+      matrixSort, matrixSortOptions, formatAssignmentDeadline,
       advancedPopover, advancedFilterCount, resetAdvancedFilters, closeAdvancedFilters,
       matrixFinishFilters, matrixGradingFilters,
       subjectCategories, availableTypes,
       matrixEmptyText, matrixColumns, matrixRows, matrixFirstStudent, matrixLastStudent,
       finishLabels,
-      finishTags, scoreText, detailHref, reportHref, recordTitle, subjectScoreText, content, matrixViewport, hasHorizontalOverflow,
+      matrixCellStates, finishTags, isRecordGraded, gradedScoreText, detailHref, reportHref, recordTitle, subjectScoreText,
+      content, matrixViewport, hasHorizontalOverflow,
       scrollLeftAvailable, scrollRightAvailable, updateColumnNavigation, scrollColumns,
       route, routeTitle, detailHeading, detailAssignment, detailSummary, detailRows, detailFilters, detailRowClass,
       activeReport, reportBackLabel, backFromReport, resetDetailFilters, openHomeworkPage, backToClass,

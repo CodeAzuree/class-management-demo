@@ -7,13 +7,13 @@
   <title>班级管理 · 新航道4R系统</title>
   <link rel="icon" href="./assets/logo.png">
   <link rel="stylesheet" href="./vendor/element-plus.css">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=a3aea2afcb95">
   <script defer src="./vendor/vue.global.prod.js"></script>
   <script defer src="./vendor/element-plus.min.js"></script>
   <script defer src="./vendor/element-plus.zh-cn.min.js"></script>
-  <script defer src="./assets/icons.js"></script>
-  <script defer src="./data.js"></script>
-  <script defer src="./app.js"></script>
+  <script defer src="./assets/icons.js?v=a3aea2afcb95"></script>
+  <script defer src="./data.js?v=a3aea2afcb95"></script>
+  <script defer src="./app.js?v=a3aea2afcb95"></script>
 </head>
 <body>
   <noscript>请启用 JavaScript 以查看班级管理 Demo。</noscript>
@@ -224,6 +224,32 @@
                     <el-button @click="resetFilters"><demo-icon name="refresh"></demo-icon><span>重置</span></el-button>
                   </div>
                 </div>
+                <div class="matrix-display-controls">
+                  <el-tooltip effect="light" placement="bottom-end" :trigger="['hover', 'focus']"
+                    :trigger-keys="[]" :show-after="160" :hide-after="120" :persistent="false" popper-class="matrix-status-popper">
+                    <template #content>
+                      <table class="matrix-status-table" aria-label="作业格子状态说明">
+                        <thead><tr><th scope="col">格子显示</th><th scope="col">含义</th></tr></thead>
+                        <tbody>
+                          <tr v-for="(item, state) in matrixCellStates" :key="state">
+                            <th scope="row">
+                              <strong v-if="state === 'graded'" class="record-score">{{ item.label }}</strong>
+                              <span v-else-if="state === 'unassigned'" class="matrix-status-unassigned">{{ item.label }}</span>
+                              <span v-else class="record-state" :class="state">{{ item.label }}</span>
+                            </th>
+                            <td>{{ item.explanation }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </template>
+                    <span class="matrix-status-trigger" tabindex="0">
+                      <demo-icon name="info-filled"></demo-icon><span>状态说明</span>
+                    </span>
+                  </el-tooltip>
+                  <el-select v-model="matrixSort" class="matrix-sort" aria-label="作业排序">
+                    <el-option v-for="item in matrixSortOptions" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                  </el-select>
+                </div>
               </div>
 
               <div v-if="roster.length && matrixColumns.length" class="matrix-frame" :class="{ 'has-more-columns': scrollRightAvailable }">
@@ -236,22 +262,36 @@
                     <thead>
                       <tr>
                         <th scope="col" class="sticky"><span class="student-header">学员</span></th>
-                        <th v-for="{ assignment, awaitingCompletion, awaitingGrading } in matrixColumns"
+                        <th v-for="{ assignment, columnState, awaitingCompletion, awaitingGrading } in matrixColumns"
                           :key="assignment.id" scope="col" class="assignment-heading">
                           <a class="assignment-title" :href="detailHref(assignment)" :title="assignment.title"
                             @click="openHomeworkPage($event, detailHref(assignment))">{{ assignment.title }}</a>
                           <div class="assignment-meta">
                             <span :class="{ 'stage-attribute': assignment.attribute === 'stage' }">{{ assignment.attributeName }}</span>
-                            <span class="assignment-creator" :title="'布置人：' + assignment.creatorName">· {{ assignment.creatorName }}</span>
-                            <time v-if="assignment.endTime" class="assignment-deadline"
-                              :datetime="assignment.endTime.slice(0, 10)" :title="'截止日期：' + assignment.endTime.slice(0, 10)">
-                              截止 {{ assignment.endTime.slice(5, 10) }}
-                            </time>
+                            <span class="assignment-creator" :title="'布置人：' + assignment.creatorName">{{ assignment.creatorName }}</span>
+                            <el-tooltip v-if="assignment.endTime" effect="light" placement="top"
+                              :trigger="['hover', 'focus']" :trigger-keys="[]" :show-after="160" :hide-after="0"
+                              :persistent="false" popper-class="assignment-date-tooltip">
+                              <template #content>
+                                <dl class="matrix-tooltip-info">
+                                  <div><dt>开始日期</dt><dd>{{ assignment.startTime || '—' }}</dd></div>
+                                  <div><dt>截止日期</dt><dd>{{ assignment.endTime }}</dd></div>
+                                </dl>
+                              </template>
+                              <time class="assignment-deadline" tabindex="0" :datetime="assignment.endTime.replace(' ', 'T')">
+                                截止 {{ formatAssignmentDeadline(assignment.endTime) }}
+                              </time>
+                            </el-tooltip>
                           </div>
-                          <div class="assignment-pending">
-                            <span title="收到作业且尚未完成的在班学员"><strong>{{ awaitingCompletion }}</strong> 人待完成</span>
+                          <div v-if="columnState === 'in-progress'" class="assignment-pending">
+                            <span title="作业已到开始时间，收到作业且尚未完成的在班学员"><strong>{{ awaitingCompletion }}</strong> 人待完成</span>
                             <span :class="{ 'awaiting-grading': awaitingGrading > 0 }"
                               title="已完成且未批改的在班学员"><strong>{{ awaitingGrading }}</strong> 人待批改</span>
+                          </div>
+                          <div v-else class="assignment-pending">
+                            <span v-if="columnState === 'scheduled'" class="assignment-column-state">作业未开始</span>
+                            <span v-else class="assignment-column-state"
+                              title="所有收到该作业的在班学员均已完成并批改">已批改</span>
                           </div>
                         </th>
                         <th scope="col" aria-hidden="true"></th>
@@ -263,13 +303,13 @@
                           <div class="matrix-student-name" :title="row.student.studentName">{{ row.student.studentName }}</div>
                           <div class="matrix-student-no">{{ row.student.studentNo }}</div>
                         </th>
-                        <td v-for="{ assignment, record, reportLink, subjectScores } in row.cells" :key="assignment.id">
+                        <td v-for="{ assignment, record, state, score, reportLink, subjectScores } in row.cells" :key="assignment.id">
                           <el-tooltip v-if="record" :disabled="record.finishStatus !== 2" effect="light" placement="top"
                             :trigger="['hover', 'focus']" :trigger-keys="[]" :show-after="160" :hide-after="0"
                             :persistent="false" popper-class="record-tooltip">
                             <template #content>
-                              <dl class="record-tooltip-info">
-                                <div><dt>提交时间</dt><dd>{{ record.finishTime || '—' }}</dd></div>
+                              <dl class="matrix-tooltip-info">
+                                <div><dt>完成时间</dt><dd>{{ record.finishTime || '—' }}</dd></div>
                                 <div v-if="subjectScores.length">
                                   <dt>分科成绩</dt>
                                   <dd class="record-tooltip-scores">
@@ -285,18 +325,15 @@
                               :href="reportLink || undefined" :tabindex="!reportLink && record.finishStatus === 2 ? 0 : undefined"
                               :aria-label="reportLink ? recordTitle(assignment, row.student, record) + ' · 查看作业详细报告' : undefined"
                               @click="openHomeworkPage($event, reportLink)">
-                              <strong v-if="scoreText(record.score) !== '--'" class="record-score">{{ scoreText(record.score) }}</strong>
-                              <span v-if="record.finishStatus === 2" class="record-state"
-                                :class="record.gradingStatus === 2 ? 'is-graded' : 'needs-grading'">
-                                已完成 · {{ record.gradingStatus === 2 ? '已批改' : '未批改' }}
-                              </span>
-                              <span v-else class="record-state" :class="{ 'is-started': record.finishStatus === 1 }">
-                                {{ finishLabels[record.finishStatus] }}
-                              </span>
+                              <strong v-if="state === 'graded'" class="record-score">{{ score === '--' ? '—' : score }}</strong>
+                              <span v-else class="record-state" :class="state">{{ matrixCellStates[state].label }}</span>
                             </component>
                           </el-tooltip>
+                          <div v-else-if="state === 'not-open'" class="record-cell">
+                            <span class="record-state not-open">{{ matrixCellStates[state].label }}</span>
+                          </div>
                           <div v-else class="unassigned-cell" title="未布置给该学员">
-                            <span aria-hidden="true">—</span> 未布置
+                            {{ matrixCellStates.unassigned.label }}
                           </div>
                         </td>
                         <td aria-hidden="true"></td>
@@ -352,14 +389,14 @@
                 <dl class="report-metadata">
                   <div><dt>学员</dt><dd>{{ activeReport.studentName }}</dd></div>
                   <div><dt>学员号</dt><dd>{{ activeReport.studentSno }}</dd></div>
-                  <div><dt>提交时间</dt><dd>{{ activeReport.finishTime || '—' }}</dd></div>
+                  <div><dt>完成时间</dt><dd>{{ activeReport.finishTime || '—' }}</dd></div>
                   <div v-if="activeReport.gradingTime"><dt>批改时间</dt><dd>{{ activeReport.gradingTime }}</dd></div>
                 </dl>
               </el-card>
               <el-card class="content-card" shadow="never" :body-style="compactBody">
                 <template #header><h2 class="panel-title">作答结果</h2></template>
-                <div class="report-overall"><span>总分</span><strong>{{ scoreText(activeReport.score) === '--' ? '—' : scoreText(activeReport.score) }}</strong></div>
-                <el-table v-if="activeReport.subjectScores?.length" :data="activeReport.subjectScores" border stripe>
+                <div class="report-overall"><span>总分</span><strong>{{ gradedScoreText(activeReport) === '--' ? '—' : gradedScoreText(activeReport) }}</strong></div>
+                <el-table v-if="isRecordGraded(activeReport) && activeReport.subjectScores?.length" :data="activeReport.subjectScores" border stripe>
                   <el-table-column prop="subjectName" label="科目" min-width="112"></el-table-column>
                   <el-table-column label="成绩" min-width="100" align="center">
                     <template #default="{ row }"><span :class="{ 'pending-subject': subjectScoreText(row) === '待批改' }">{{ subjectScoreText(row) }}</span></template>
@@ -445,14 +482,14 @@
                   <el-table-column label="学员号" prop="studentSno" width="126" align="center"></el-table-column>
                   <el-table-column label="完成状态" width="100" align="center">
                     <template #default="{ row }">
-                      <el-tag size="small" effect="light" :type="finishTags[row.finishStatus]">{{ finishLabels[row.finishStatus] }}</el-tag>
+                      <el-tag size="small" effect="light" :type="finishTags[row.shownFinishStatus]">{{ finishLabels[row.shownFinishStatus] }}</el-tag>
                     </template>
                   </el-table-column>
                   <el-table-column label="批改状态" width="100" align="center">
                     <template #default="{ row }">{{ row.gradingStatus === 2 ? '已批改' : '未批改' }}</template>
                   </el-table-column>
                   <el-table-column label="得分" width="80" align="center">
-                    <template #default="{ row }">{{ scoreText(row.score) }}</template>
+                    <template #default="{ row }">{{ gradedScoreText(row) }}</template>
                   </el-table-column>
                   <el-table-column label="完成时间" min-width="146" align="center">
                     <template #default="{ row }">{{ row.finishTime || '--' }}</template>
