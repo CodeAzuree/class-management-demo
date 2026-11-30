@@ -7,13 +7,13 @@
   <title>班级管理 · 新航道4R系统</title>
   <link rel="icon" href="./assets/logo.png">
   <link rel="stylesheet" href="./vendor/element-plus.css">
-  <link rel="stylesheet" href="./styles.css?v=a3aea2afcb95">
+  <link rel="stylesheet" href="./styles.css?v=f3eb07c2c5b7">
   <script defer src="./vendor/vue.global.prod.js"></script>
   <script defer src="./vendor/element-plus.min.js"></script>
   <script defer src="./vendor/element-plus.zh-cn.min.js"></script>
-  <script defer src="./assets/icons.js?v=a3aea2afcb95"></script>
-  <script defer src="./data.js?v=a3aea2afcb95"></script>
-  <script defer src="./app.js?v=a3aea2afcb95"></script>
+  <script defer src="./assets/icons.js?v=f3eb07c2c5b7"></script>
+  <script defer src="./data.js?v=f3eb07c2c5b7"></script>
+  <script defer src="./app.js?v=f3eb07c2c5b7"></script>
 </head>
 <body>
   <noscript>请启用 JavaScript 以查看班级管理 Demo。</noscript>
@@ -264,8 +264,12 @@
                         <th scope="col" class="sticky"><span class="student-header">学员</span></th>
                         <th v-for="{ assignment, columnState, awaitingCompletion, awaitingGrading } in matrixColumns"
                           :key="assignment.id" scope="col" class="assignment-heading">
-                          <a class="assignment-title" :href="detailHref(assignment)" :title="assignment.title"
-                            @click="openHomeworkPage($event, detailHref(assignment))">{{ assignment.title }}</a>
+                          <el-tooltip :disabled="!clippedAssignmentTitles.has(assignment.id)" :content="assignment.title"
+                            effect="light" placement="top" :trigger="['hover', 'focus']" :trigger-keys="[]"
+                            :show-after="160" :hide-after="0" :persistent="false" popper-class="assignment-title-tooltip">
+                            <a class="assignment-title" :href="detailHref(assignment)" :data-assignment-id="assignment.id"
+                              @click="openHomeworkPage($event, detailHref(assignment))">{{ assignment.title }}</a>
+                          </el-tooltip>
                           <div class="assignment-meta">
                             <span :class="{ 'stage-attribute': assignment.attribute === 'stage' }">{{ assignment.attributeName }}</span>
                             <span class="assignment-creator" :title="'布置人：' + assignment.creatorName">{{ assignment.creatorName }}</span>

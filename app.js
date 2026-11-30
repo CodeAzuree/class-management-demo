@@ -89,7 +89,7 @@ function compareAssignmentTime(first, second, { field, direction }) {
 
 function formatAssignmentDeadline(value) {
   if (value.slice(0, 4) !== currentShanghaiYear) return value.slice(2, 10)
-  const clock = value.slice(11, 16).replace(':', '-')
+  const clock = value.slice(11, 16).replace(':', '：')
   return clock ? value.slice(5, 10) + ' ' + clock : value.slice(5, 10)
 }
 
@@ -306,6 +306,7 @@ const app = createApp({
 
     const content = ref(null)
     const matrixViewport = ref(null)
+    const clippedAssignmentTitles = ref(new Set())
     const detailHeading = ref(null)
     const scrollLeftAvailable = ref(false)
     const scrollRightAvailable = ref(false)
@@ -317,6 +318,13 @@ const app = createApp({
       const viewport = matrixViewport.value
       scrollLeftAvailable.value = !!viewport && viewport.scrollLeft > 1
       scrollRightAvailable.value = !!viewport && viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft > 1
+    }
+
+    function updateClippedAssignmentTitles() {
+      const titles = matrixViewport.value?.querySelectorAll('.assignment-title') ?? []
+      clippedAssignmentTitles.value = new Set(Array.from(titles)
+        .filter(title => title.scrollHeight > title.clientHeight)
+        .map(title => title.dataset.assignmentId))
     }
 
     function scrollColumns(direction) {
@@ -331,12 +339,21 @@ const app = createApp({
 
     watch(matrixViewport, (viewport, previous, onCleanup) => {
       updateColumnNavigation()
+      updateClippedAssignmentTitles()
       if (!viewport) return
-      const observer = new ResizeObserver(updateColumnNavigation)
+      const observer = new ResizeObserver(() => {
+        updateColumnNavigation()
+        updateClippedAssignmentTitles()
+      })
       observer.observe(viewport)
       observer.observe(viewport.querySelector('table'))
       onCleanup(() => observer.disconnect())
     })
+    watch(
+      () => JSON.stringify(matrixColumns.value.map(({ assignment }) => [assignment.id, assignment.title])),
+      updateClippedAssignmentTitles,
+      { flush: 'post' }
+    )
 
     function resetMatrixPosition() {
       scrollPositions.matrixLeft = 0
@@ -616,7 +633,7 @@ const app = createApp({
       matrixEmptyText, matrixColumns, matrixRows, matrixFirstStudent, matrixLastStudent,
       finishLabels,
       matrixCellStates, finishTags, isRecordGraded, gradedScoreText, detailHref, reportHref, recordTitle, subjectScoreText,
-      content, matrixViewport, hasHorizontalOverflow,
+      content, matrixViewport, hasHorizontalOverflow, clippedAssignmentTitles,
       scrollLeftAvailable, scrollRightAvailable, updateColumnNavigation, scrollColumns,
       route, routeTitle, detailHeading, detailAssignment, detailSummary, detailRows, detailFilters, detailRowClass,
       activeReport, reportBackLabel, backFromReport, resetDetailFilters, openHomeworkPage, backToClass,

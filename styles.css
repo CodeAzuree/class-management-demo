@@ -359,6 +359,7 @@ a { color: var(--el-color-primary); }
   -webkit-line-clamp: 2;
 }
 .assignment-title:is(:hover, :focus-visible) { color: var(--el-color-primary); text-decoration: underline; }
+.assignment-title-tooltip.el-popper { max-width: min(400px, calc(100vw - 24px)); overflow-wrap: anywhere; }
 .assignment-meta {
   display: flex;
   align-items: baseline;
