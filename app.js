@@ -66,7 +66,7 @@ const matrixGradingFilters = [
   { value: 'pending', label: '有学员待批改' },
   { value: 'none', label: '未批改' },
   { value: 'partial', label: '部分批改' },
-  { value: 'all', label: '已批改' }
+  { value: 'all', label: '全部批改' }
 ]
 const matrixSortOptions = [
   { value: 'created-desc', label: '默认排序', field: 'createTime', direction: -1 },
