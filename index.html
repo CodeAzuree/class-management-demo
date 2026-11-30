@@ -7,13 +7,13 @@
   <title>班级管理 · 新航道4R系统</title>
   <link rel="icon" href="./assets/logo.png">
   <link rel="stylesheet" href="./vendor/element-plus.css">
-  <link rel="stylesheet" href="./styles.css?v=9c37f34e1514">
+  <link rel="stylesheet" href="./styles.css?v=641a97862463">
   <script defer src="./vendor/vue.global.prod.js"></script>
   <script defer src="./vendor/element-plus.min.js"></script>
   <script defer src="./vendor/element-plus.zh-cn.min.js"></script>
-  <script defer src="./assets/icons.js?v=9c37f34e1514"></script>
-  <script defer src="./data.js?v=9c37f34e1514"></script>
-  <script defer src="./app.js?v=9c37f34e1514"></script>
+  <script defer src="./assets/icons.js?v=641a97862463"></script>
+  <script defer src="./data.js?v=641a97862463"></script>
+  <script defer src="./app.js?v=641a97862463"></script>
 </head>
 <body>
   <noscript>请启用 JavaScript 以查看班级管理 Demo。</noscript>
@@ -132,11 +132,14 @@
               <el-card class="content-card" shadow="never" :body-style="compactBody">
                 <template #header>
                   <div class="roster-heading">
-                    <h2 class="panel-title">在班学员</h2>
+                    <h2 class="panel-title">学员信息</h2>
                     <span>共 {{ roster.length }} 人</span>
                   </div>
                 </template>
-                <el-table :data="overviewStudents" border stripe empty-text="暂无在班学员">
+                <el-table :data="overviewStudents" border stripe empty-text="暂无学员信息">
+                  <el-table-column label="序号" width="62" align="center">
+                    <template #default="{ $index }">{{ (overviewPage - 1) * overviewSize + $index + 1 }}</template>
+                  </el-table-column>
                   <el-table-column prop="studentName" label="姓名" min-width="108" show-overflow-tooltip></el-table-column>
                   <el-table-column prop="studentNo" label="学员号" min-width="126"></el-table-column>
                 </el-table>
