@@ -18,6 +18,8 @@ const teachingRoles = [
   { keys: ['headTeacherName'], role: '授课老师' },
   { keys: ['planningAssistantName', 'academicAssistantName'], role: '助教' }
 ]
+const classSearchHistoryKey = '4r-class-management-recent-searches'
+const classSearchHistoryLimit = 5
 
 const assignmentTypes = [
   { value: 'bank', label: '题库作业', content: '题库' },
@@ -95,6 +97,18 @@ function formatAssignmentDeadline(value) {
 
 function classOptionLabel({ classNo, className }) {
   return className ? classNo + ' · ' + className : classNo
+}
+
+function readClassSearchHistory(classesById) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(classSearchHistoryKey) ?? '[]')
+    if (Array.isArray(saved)) {
+      return [...new Set(saved.filter(id => classesById.has(id)))].slice(0, classSearchHistoryLimit)
+    }
+  } catch {
+    // 存储不可用时，本次打开页面仍可使用最近搜索。
+  }
+  return []
 }
 
 function scoreText(score) {
@@ -209,8 +223,18 @@ const app = createApp({
   setup() {
     const { classes, attributes } = demoData
     const assignments = ref([...demoData.assignments])
-    const selectedClassId = ref(classes[0].classId)
-    const selectedClass = computed(() => classes.find(item => item.classId === selectedClassId.value))
+    const classesById = new Map(classes.map(item => [item.classId, item]))
+    const selectedClassId = ref(classes[0]?.classId ?? null)
+    const selectedClass = computed(() => classesById.get(selectedClassId.value))
+    const selectedClassLabel = computed(() => selectedClass.value ? classOptionLabel(selectedClass.value) : '')
+    const classSearchField = ref(null)
+    const classSearchText = ref(selectedClassLabel.value)
+    const recentClassIds = ref(readClassSearchHistory(classesById))
+    const classSearchQuery = computed(() => {
+      return classSearchText.value === selectedClassLabel.value ? '' : classSearchText.value.trim().toLowerCase()
+    })
+    const matchingClasses = computed(() => classes.filter(item => classOptionLabel(item).toLowerCase().includes(classSearchQuery.value)))
+    const noClassMatches = computed(() => !!classSearchQuery.value && !matchingClasses.value.length)
     const classAffiliation = computed(() => {
       const { orgName, campusName, businessModeName } = selectedClass.value ?? {}
       return [orgName, campusName, businessModeName].filter(Boolean).join(' · ')
@@ -372,6 +396,7 @@ const app = createApp({
 
     watch(filters, resetMatrixPage)
     watch(matrixSort, resetMatrixPage)
+    watch(selectedClassId, onClassChange)
     watch(matrixTotal, total => {
       const lastPage = Math.max(1, Math.ceil(total / matrixSize.value))
       if (matrixPage.value > lastPage) changeMatrixPage(lastPage)
@@ -394,6 +419,45 @@ const app = createApp({
       content.value?.scrollTo(0, 0)
       resetMatrixPage()
       resetMatrixPosition()
+    }
+
+    function getClassSuggestions() {
+      const options = (items, group) => items.map((item, index) => ({
+        classId: item.classId,
+        value: classOptionLabel(item),
+        group: index === 0 ? group : undefined
+      }))
+      if (classSearchQuery.value) return options(matchingClasses.value)
+
+      const recent = recentClassIds.value.map(id => classesById.get(id))
+      const other = classes.filter(item => !recentClassIds.value.includes(item.classId))
+      return [...options(recent, '最近搜索'), ...options(other, recent.length ? '其他班级' : '全部班级')]
+    }
+
+    function focusClassSearch(event) {
+      if (!(event.target instanceof HTMLInputElement) || classSearchText.value !== selectedClassLabel.value) return
+      event.target.select()
+      if (event.type === 'click' && !classSearchField.value?.suggestions.length) {
+        classSearchField.value?.getData(classSearchText.value)
+      }
+    }
+
+    function restoreClassSearch() {
+      classSearchText.value = selectedClassLabel.value
+    }
+
+    function selectClassSuggestion({ classId }) {
+      selectedClassId.value = classId
+      recentClassIds.value = [classId, ...recentClassIds.value.filter(id => id !== classId)].slice(0, classSearchHistoryLimit)
+      try {
+        localStorage.setItem(classSearchHistoryKey, JSON.stringify(recentClassIds.value))
+      } catch {
+        // 最近搜索仍保留在本次页面会话中。
+      }
+    }
+
+    function clearClassSearch() {
+      selectedClassId.value = null
     }
 
     function onTabChange(tab) {
@@ -622,9 +686,11 @@ const app = createApp({
     }
 
     return {
-      menu, classes, collapsed, selectedClassId, selectedClass, classOptionLabel, activeTab, roster, classAffiliation,
+      menu, classes, collapsed, selectedClass, selectedClassLabel, activeTab, roster, classAffiliation,
+      classSearchField, classSearchText, noClassMatches, getClassSuggestions, focusClassSearch, restoreClassSearch,
+      selectClassSuggestion, clearClassSearch,
       teachingStaff, overviewPage, overviewSize, overviewStudents, matrixPage, matrixSize,
-      pageSizes, matrixPageSizes, changeMatrixSize, changeMatrixPage, calendarMonth, compactBody, onClassChange, onTabChange,
+      pageSizes, matrixPageSizes, changeMatrixSize, changeMatrixPage, calendarMonth, compactBody, onTabChange,
       titleInput, filters, attributes, teachers, searchHomework, clearHomeworkTitle, resetFilters, isFiltered, classAssignments,
       matrixSort, matrixSortOptions, formatAssignmentDeadline,
       advancedPopover, advancedFilterCount, resetAdvancedFilters, closeAdvancedFilters,

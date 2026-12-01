@@ -7,13 +7,13 @@
   <title>班级管理 · 新航道4R系统</title>
   <link rel="icon" href="./assets/logo.png">
   <link rel="stylesheet" href="./vendor/element-plus.css">
-  <link rel="stylesheet" href="./styles.css?v=6bb18b609963">
+  <link rel="stylesheet" href="./styles.css?v=f683efe771e0">
   <script defer src="./vendor/vue.global.prod.js"></script>
   <script defer src="./vendor/element-plus.min.js"></script>
   <script defer src="./vendor/element-plus.zh-cn.min.js"></script>
-  <script defer src="./assets/icons.js?v=6bb18b609963"></script>
-  <script defer src="./data.js?v=6bb18b609963"></script>
-  <script defer src="./app.js?v=6bb18b609963"></script>
+  <script defer src="./assets/icons.js?v=f683efe771e0"></script>
+  <script defer src="./data.js?v=f683efe771e0"></script>
+  <script defer src="./app.js?v=f683efe771e0"></script>
 </head>
 <body>
   <noscript>请启用 JavaScript 以查看班级管理 Demo。</noscript>
@@ -92,13 +92,21 @@
             <el-card class="class-panel" shadow="never" :body-style="{ padding: '0' }">
               <div class="class-bar">
                 <div class="class-selector">
-                  <label class="field-label" for="class-select">选择班级</label>
-                  <el-select id="class-select" v-model="selectedClassId" class="class-select" filterable clearable
-                    placeholder="搜索班号或班级名称" no-match-text="没有匹配的班级"
-                    :title="selectedClass ? classOptionLabel(selectedClass) : null" @change="onClassChange">
-                    <el-option v-for="item in classes" :key="item.classId" :value="item.classId"
-                      :label="classOptionLabel(item)"></el-option>
-                  </el-select>
+                  <label class="field-label" for="class-search">选择班级</label>
+                  <el-autocomplete id="class-search" ref="classSearchField" v-model="classSearchText" class="class-search"
+                    :fetch-suggestions="getClassSuggestions" :debounce="0" clearable fit-input-width highlight-first-item
+                    popper-class="class-search-popper" placeholder="搜索班号或班级名称" :title="selectedClassLabel || null"
+                    @focus="focusClassSearch" @click="focusClassSearch" @blur="restoreClassSearch"
+                    @select="selectClassSuggestion" @clear="clearClassSearch">
+                    <template #prefix><demo-icon name="search"></demo-icon></template>
+                    <template #suffix><span v-if="noClassMatches" class="class-search-no-match" role="status">无匹配</span></template>
+                    <template #default="{ item }">
+                      <div class="class-search-result" @mousedown.prevent>
+                        <span v-if="item.group" class="class-search-group">{{ item.group }}</span>
+                        <span class="class-search-option">{{ item.value }}</span>
+                      </div>
+                    </template>
+                  </el-autocomplete>
                 </div>
                 <el-tabs v-if="selectedClass" v-model="activeTab" class="class-tabs" @tab-change="onTabChange">
                   <el-tab-pane label="班级作业" name="homework"></el-tab-pane>
