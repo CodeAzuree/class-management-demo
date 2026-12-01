@@ -193,7 +193,12 @@ a { color: var(--el-color-primary); }
 }
 .class-selector { display: flex; align-items: center; gap: 10px; }
 .field-label { color: var(--el-text-color-regular); white-space: nowrap; }
-.class-select { width: 304px; min-width: 0; }
+.class-selector > .class-search { width: 348px; min-width: 0; }
+.class-search-no-match { color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
+.class-search-popper .el-autocomplete-suggestion li { padding: 0; line-height: 20px; white-space: normal; }
+.class-search-result { padding-inline: 12px; }
+.class-search-group { display: block; padding-top: 7px; color: var(--el-text-color-secondary); font-size: 12px; }
+.class-search-option { display: block; padding-block: 7px; overflow-wrap: anywhere; }
 .class-tabs { position: relative; min-width: 0; padding-left: 18px; }
 .class-tabs::before {
   position: absolute;
@@ -552,7 +557,7 @@ a { color: var(--el-color-primary); }
   .assignment-deadline { grid-column: 1 / -1; justify-self: start; }
   .assignment-pending { gap: 5px; }
   .assignment-pending > span + span { padding-left: 5px; }
-  .class-select { width: auto; flex: 1; }
+  .class-selector > .class-search { width: auto; flex: 1; }
   .class-tabs .el-tabs__item { font-size: 13px; }
   .class-bar > .assign-button { padding-inline: 8px; }
   .matrix-panel:has(> .el-empty) { min-height: 430px; }
