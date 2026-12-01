@@ -9,9 +9,9 @@
   --content-bg: #f5f7f9;
   --content-padding: 20px;
   --panel-gap: 15px;
-  --matrix-student-width: 156px;
-  --matrix-assignment-width: 210px;
-  --matrix-row-height: 66px;
+  --matrix-student-width: 110px;
+  --matrix-assignment-width: 272px;
+  --matrix-row-height: 98px;
   --pending-grading-color: #bd4900;
 }
 
@@ -210,15 +210,15 @@ a { color: var(--el-color-primary); }
 
 .matrix-panel {
   display: flex;
-  flex: 1 0 auto;
+  flex: none;
   flex-direction: column;
   min-width: 0;
-  min-height: 384px;
   overflow: clip;
   border: 1px solid var(--el-border-color-light);
   border-radius: 4px;
   background: var(--el-bg-color);
 }
+.matrix-panel:has(> .el-empty) { min-height: 384px; }
 .panel-heading {
   display: flex;
   flex-wrap: wrap;
@@ -292,11 +292,7 @@ a { color: var(--el-color-primary); }
 }
 
 .matrix-frame {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
   position: relative;
-  min-height: 204px;
   border-top: 1px solid var(--el-border-color-light);
 }
 .matrix-frame.has-more-columns::after {
@@ -309,7 +305,6 @@ a { color: var(--el-color-primary); }
   content: "";
 }
 .matrix-scroll {
-  flex: 1 0 auto;
   min-width: 0;
   overflow: auto hidden;
   padding-bottom: calc(var(--matrix-empty-rows, 0) * var(--matrix-row-height));
@@ -329,6 +324,7 @@ a { color: var(--el-color-primary); }
 .matrix :is(th, td) { padding: 0; border-right: 1px solid var(--el-border-color-lighter); border-bottom: 1px solid var(--el-border-color-lighter); }
 .matrix :is(th, td):last-child { border-right: 0; }
 .matrix thead th {
+  height: 54px;
   background: #f8fafc;
   color: var(--el-text-color-secondary);
   border-bottom-color: var(--el-border-color-light);
@@ -340,15 +336,14 @@ a { color: var(--el-color-primary); }
 .matrix tbody tr:nth-child(even) > :is(th, td) { background: #fafbfd; }
 .matrix tbody tr:hover > :is(th, td) { background: #f5f8fc; }
 .matrix tbody tr > th { text-align: left; font-weight: 400; }
-.matrix .assignment-heading { padding: 9px 12px 8px; text-align: left; vertical-align: top; }
-.student-header, .matrix-student-name, .matrix-student-no { display: block; overflow: hidden; padding: 0 14px; text-overflow: ellipsis; white-space: nowrap; }
-.student-header, .matrix-student-name { color: var(--el-text-color-primary); font-weight: 600; }
-.matrix-student-no { margin-top: 2px; color: var(--el-text-color-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.matrix-corner { padding-inline: 14px; }
+.matrix .assignment-heading { padding: 8px 14px; vertical-align: middle; }
+.matrix-student-name, .matrix-student-no { overflow: hidden; padding-inline: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.matrix-corner, .matrix-student-name { color: var(--el-text-color-primary); font-weight: 600; }
+.matrix-student-no { margin-top: 2px; color: var(--el-text-color-secondary); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .assignment-title {
   display: -webkit-box;
   overflow: hidden;
-  min-height: 38px;
-  max-height: 38px;
   color: var(--el-text-color-primary);
   font-size: 13px;
   font-weight: 600;
@@ -379,7 +374,7 @@ a { color: var(--el-color-primary); }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 7px;
+  margin-top: 4px;
   color: var(--el-text-color-regular);
   font-size: 12px;
   font-weight: 400;
@@ -387,7 +382,7 @@ a { color: var(--el-color-primary); }
   font-variant-numeric: tabular-nums;
 }
 .assignment-pending > span + span { padding-left: 8px; border-left: 1px solid var(--el-border-color-light); }
-.assignment-column-state { color: var(--el-text-color-secondary); }
+.assignment-state { color: var(--el-text-color-secondary); }
 
 .record-cell, .unassigned-cell {
   display: flex;
@@ -460,18 +455,15 @@ a { color: var(--el-color-primary); }
   flex: none;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 7px 14px;
   min-height: 47px;
   padding: 8px 13px;
   border-top: 1px solid var(--el-border-color-light);
   background: var(--el-bg-color);
 }
-.matrix-pagination, .column-navigation { display: flex; align-items: center; gap: 9px; }
-.column-navigation { gap: 4px; }
-.column-navigation .el-button { width: 26px; padding: 0; margin: 0; }
-.matrix-pagination { justify-content: flex-end; flex-wrap: wrap; margin-left: auto; }
-.matrix-page-size { width: 88px; }
+.matrix-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; }
+.matrix-page-size { width: 94px; }
 .matrix-range { color: var(--el-text-color-regular); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .matrix-panel > .el-empty { flex: 1; min-height: 0; }
 
@@ -546,20 +538,24 @@ a { color: var(--el-color-primary); }
   :root {
     --content-padding: 8px;
     --sidebar-collapsed: 44px;
-    --matrix-student-width: 98px;
-    --matrix-assignment-width: 198px;
+    --matrix-student-width: 92px;
+    --matrix-assignment-width: 178px;
+    --matrix-row-height: 116px;
   }
   .brand img { width: 32px; height: 32px; }
   .system-tab { padding-inline: 8px; }
   .profile { padding: 0 6px; }
   .profile img { width: 27px; height: 27px; }
   .sample-label { margin-inline: 8px 0; }
-  .matrix-student-name, .matrix-student-no, .student-header { padding-inline: 8px; }
-  .matrix .assignment-heading { padding-inline: 9px; }
+  .matrix-corner, .matrix .assignment-heading { padding-inline: 9px; }
+  .assignment-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 6px; }
+  .assignment-deadline { grid-column: 1 / -1; justify-self: start; }
+  .assignment-pending { gap: 5px; }
+  .assignment-pending > span + span { padding-left: 5px; }
   .class-select { width: auto; flex: 1; }
   .class-tabs .el-tabs__item { font-size: 13px; }
   .class-bar > .assign-button { padding-inline: 8px; }
-  .matrix-panel { min-height: 430px; }
+  .matrix-panel:has(> .el-empty) { min-height: 430px; }
   .matrix-controls { padding-bottom: 9px; }
   .title-filter { width: 100%; }
   .creator-filter, .attribute-filter { width: calc(50% - 5px); }

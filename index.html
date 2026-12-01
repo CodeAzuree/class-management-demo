@@ -7,13 +7,13 @@
   <title>班级管理 · 新航道4R系统</title>
   <link rel="icon" href="./assets/logo.png">
   <link rel="stylesheet" href="./vendor/element-plus.css">
-  <link rel="stylesheet" href="./styles.css?v=e172e47da4d6">
+  <link rel="stylesheet" href="./styles.css?v=6bb18b609963">
   <script defer src="./vendor/vue.global.prod.js"></script>
   <script defer src="./vendor/element-plus.min.js"></script>
   <script defer src="./vendor/element-plus.zh-cn.min.js"></script>
-  <script defer src="./assets/icons.js?v=e172e47da4d6"></script>
-  <script defer src="./data.js?v=e172e47da4d6"></script>
-  <script defer src="./app.js?v=e172e47da4d6"></script>
+  <script defer src="./assets/icons.js?v=6bb18b609963"></script>
+  <script defer src="./data.js?v=6bb18b609963"></script>
+  <script defer src="./app.js?v=6bb18b609963"></script>
 </head>
 <body>
   <noscript>请启用 JavaScript 以查看班级管理 Demo。</noscript>
@@ -252,18 +252,26 @@
                 </div>
               </div>
 
-              <div v-if="roster.length && matrixColumns.length" class="matrix-frame" :class="{ 'has-more-columns': scrollRightAvailable }">
+              <div v-if="roster.length && matrixTotal" class="matrix-frame" :class="{ 'has-more-columns': scrollRightAvailable }">
                 <div ref="matrixViewport" class="matrix-scroll"
                   :class="{ 'is-scrolled': scrollLeftAvailable }" :tabindex="hasHorizontalOverflow ? 0 : -1"
-                  :style="{ '--matrix-empty-rows': Math.min(roster.length, matrixSize) - matrixRows.length }"
-                  aria-label="作业矩阵，可横向滚动查看更多作业" @scroll.passive="updateColumnNavigation">
+                  :style="{ '--matrix-empty-rows': Math.min(matrixTotal, matrixSize) - matrixRows.length }"
+                  aria-label="作业矩阵，可横向滚动查看更多学员" @scroll.passive="updateMatrixScroll">
                   <table class="matrix">
-                    <colgroup><col class="student-width"><col class="assignment-width" v-for="column in matrixColumns" :key="column.assignment.id"><col></colgroup>
+                    <colgroup><col class="assignment-width"><col v-for="student in roster" :key="student.studentId" class="student-width"><col></colgroup>
                     <thead>
                       <tr>
-                        <th scope="col" class="sticky"><span class="student-header">学员</span></th>
-                        <th v-for="{ assignment, columnState, awaitingCompletion, awaitingGrading } in matrixColumns"
-                          :key="assignment.id" scope="col" class="assignment-heading">
+                        <th scope="col" class="sticky"><span class="matrix-corner">作业</span></th>
+                        <th v-for="student in roster" :key="student.studentId" scope="col" class="matrix-student-heading">
+                          <div class="matrix-student-name" :title="student.studentName">{{ student.studentName }}</div>
+                          <div class="matrix-student-no">{{ student.studentNo }}</div>
+                        </th>
+                        <th scope="col" aria-hidden="true"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="{ assignment, assignmentState, awaitingCompletion, awaitingGrading, cells } in matrixRows" :key="assignment.id">
+                        <th scope="row" class="sticky assignment-heading">
                           <el-tooltip :disabled="!clippedAssignmentTitles.has(assignment.id)" :content="assignment.title"
                             effect="light" placement="top" :trigger="['hover', 'focus']" :trigger-keys="[]"
                             :show-after="160" :hide-after="0" :persistent="false" popper-class="assignment-title-tooltip">
@@ -287,27 +295,18 @@
                               </time>
                             </el-tooltip>
                           </div>
-                          <div v-if="columnState === 'in-progress'" class="assignment-pending">
+                          <div v-if="assignmentState === 'in-progress'" class="assignment-pending">
                             <span title="作业已到开始时间，收到作业且尚未完成的在班学员"><strong>{{ awaitingCompletion }}</strong> 人待完成</span>
                             <span :class="{ 'awaiting-grading': awaitingGrading > 0 }"
                               title="已完成且未批改的在班学员"><strong>{{ awaitingGrading }}</strong> 人待批改</span>
                           </div>
                           <div v-else class="assignment-pending">
-                            <span v-if="columnState === 'scheduled'" class="assignment-column-state">作业未开始</span>
-                            <span v-else class="assignment-column-state"
+                            <span v-if="assignmentState === 'scheduled'" class="assignment-state">作业未开始</span>
+                            <span v-else class="assignment-state"
                               title="所有收到该作业的在班学员均已完成并批改">全部批改</span>
                           </div>
                         </th>
-                        <th scope="col" aria-hidden="true"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr v-for="row in matrixRows" :key="row.student.studentId">
-                        <th scope="row" class="sticky">
-                          <div class="matrix-student-name" :title="row.student.studentName">{{ row.student.studentName }}</div>
-                          <div class="matrix-student-no">{{ row.student.studentNo }}</div>
-                        </th>
-                        <td v-for="{ assignment, record, state, score, reportLink, subjectScores } in row.cells" :key="assignment.id">
+                        <td v-for="{ student, record, state, score, reportLink, subjectScores } in cells" :key="student.studentId">
                           <el-tooltip v-if="record" :disabled="record.finishStatus !== 2" effect="light" placement="top"
                             :trigger="['hover', 'focus']" :trigger-keys="[]" :show-after="160" :hide-after="0"
                             :persistent="false" popper-class="record-tooltip">
@@ -327,7 +326,7 @@
                             </template>
                             <component :is="reportLink ? 'a' : 'div'" class="record-cell" :class="{ 'record-link': reportLink }"
                               :href="reportLink || undefined" :tabindex="!reportLink && record.finishStatus === 2 ? 0 : undefined"
-                              :aria-label="reportLink ? recordTitle(assignment, row.student, record) + ' · 查看作业详细报告' : undefined"
+                              :aria-label="reportLink ? recordTitle(assignment, student, record) + ' · 查看作业详细报告' : undefined"
                               @click="openHomeworkPage($event, reportLink)">
                               <strong v-if="state === 'graded'" class="record-score">{{ score === '--' ? '—' : score }}</strong>
                               <span v-else class="record-state" :class="state">{{ matrixCellStates[state].label }}</span>
@@ -351,21 +350,15 @@
                 <el-button v-if="isFiltered && roster.length && classAssignments.length" @click="resetFilters">重置筛选</el-button>
               </el-empty>
 
-              <footer v-if="roster.length && matrixColumns.length" class="matrix-footer">
-                <div v-if="hasHorizontalOverflow" class="column-navigation" role="group" aria-label="横向查看作业">
-                  <el-button size="small" :disabled="!scrollLeftAvailable" aria-label="向左查看作业"
-                    title="向左查看作业" @click="scrollColumns(-1)"><demo-icon name="arrow-left"></demo-icon></el-button>
-                  <el-button size="small" :disabled="!scrollRightAvailable" aria-label="向右查看作业"
-                    title="向右查看作业" @click="scrollColumns(1)"><demo-icon name="arrow-right"></demo-icon></el-button>
-                </div>
+              <footer v-if="roster.length && matrixTotal" class="matrix-footer">
                 <div class="matrix-pagination">
-                  <span class="matrix-range">{{ matrixFirstStudent }}–{{ matrixLastStudent }} / {{ roster.length }} 位</span>
-                  <el-select :model-value="matrixSize" class="matrix-page-size" size="small" aria-label="每页学员人数"
+                  <span class="matrix-range">{{ matrixFirstAssignment }}–{{ matrixLastAssignment }} / {{ matrixTotal }} 份作业</span>
+                  <el-select :model-value="matrixSize" class="matrix-page-size" size="small" aria-label="每页作业数"
                     @change="changeMatrixSize">
-                    <el-option v-for="size in matrixPageSizes" :key="size" :label="size + ' 位/页'" :value="size"></el-option>
+                    <el-option v-for="size in matrixPageSizes" :key="size" :label="size + ' 份/页'" :value="size"></el-option>
                   </el-select>
-                  <el-pagination v-if="roster.length > matrixSize" :current-page="matrixPage" :page-size="matrixSize"
-                    background small :pager-count="5" :total="roster.length" layout="prev, pager, next"
+                  <el-pagination v-if="matrixTotal > matrixSize" :current-page="matrixPage" :page-size="matrixSize"
+                    background small :pager-count="5" :total="matrixTotal" layout="prev, pager, next"
                     @update:current-page="changeMatrixPage">
                   </el-pagination>
                 </div>

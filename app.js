@@ -45,7 +45,7 @@ const finishLabels = ['未开始', '待完成', '已完成']
 const finishTags = ['info', 'warning', 'success']
 const matrixCellStates = {
   graded: { label: '8.50', explanation: '学员已完成作业，老师已批改。无成绩时显示「—」。' },
-  'not-open': { label: '未开始', explanation: '尚未到作业开始时间，整列显示「未开始」。' },
+  'not-open': { label: '未开始', explanation: '尚未到作业开始时间，整行显示「未开始」。' },
   'is-started': { label: '待完成', explanation: '已到开始时间，学员尚未完成作业。' },
   'needs-grading': { label: '待批改', explanation: '学员已完成作业，老师尚未批改。' },
   unassigned: { label: '未布置', explanation: '该学员未收到这份作业。' }
@@ -246,7 +246,7 @@ const app = createApp({
       if (!roster.value.length) return '暂无在班学员'
       return classAssignments.value.length ? '没有符合筛选条件的作业' : '该班级暂无作业'
     })
-    const matrixColumns = computed(() => {
+    const filteredAssignments = computed(() => {
       const { title, attribute, dates, dateField, subjectCateName, typeName, creator, finish, grading } = filters
       const sort = matrixSortOptions.find(item => item.value === matrixSort.value) ?? matrixSortOptions[0]
       const keyword = title.toLowerCase()
@@ -269,10 +269,10 @@ const app = createApp({
           const awaitingCompletion = started ? total - finished : 0
           if (!matchesMatrixStatus(finish, finished, total, awaitingCompletion)
             || !matchesMatrixStatus(grading, graded, total, awaitingGrading)) return []
-          const columnState = !started ? 'scheduled' : total > 0 && graded === total ? 'graded' : 'in-progress'
+          const assignmentState = !started ? 'scheduled' : total > 0 && graded === total ? 'graded' : 'in-progress'
           return [{
             assignment,
-            columnState,
+            assignmentState,
             currentAssignedIds: new Set(students.map(student => student.studentId)),
             awaitingCompletion,
             awaitingGrading
@@ -283,20 +283,22 @@ const app = createApp({
     const overviewPage = ref(1)
     const overviewSize = ref(10)
     const matrixPage = ref(1)
-    const matrixSize = ref(10)
+    const matrixSize = ref(matrixPageSizes[0])
     const pageOf = (data, page, size) => data.slice((page - 1) * size, page * size)
     const overviewStudents = computed(() => pageOf(roster.value, overviewPage.value, overviewSize.value))
-    const matrixFirstStudent = computed(() => (matrixPage.value - 1) * matrixSize.value + 1)
-    const matrixLastStudent = computed(() => Math.min(matrixPage.value * matrixSize.value, roster.value.length))
-    const matrixRows = computed(() => pageOf(roster.value, matrixPage.value, matrixSize.value).map(student => ({
-      student,
-      cells: matrixColumns.value.map(({ assignment, columnState, currentAssignedIds }) => {
-        if (columnState === 'scheduled') return { assignment, state: 'not-open' }
-        if (!currentAssignedIds.has(student.studentId)) return { assignment, state: 'unassigned' }
+    const matrixTotal = computed(() => filteredAssignments.value.length)
+    const matrixFirstAssignment = computed(() => (matrixPage.value - 1) * matrixSize.value + 1)
+    const matrixLastAssignment = computed(() => Math.min(matrixPage.value * matrixSize.value, matrixTotal.value))
+    const pageAssignments = computed(() => pageOf(filteredAssignments.value, matrixPage.value, matrixSize.value))
+    const matrixRows = computed(() => pageAssignments.value.map(({ currentAssignedIds, ...row }) => {
+      const { assignment, assignmentState } = row
+      const cells = roster.value.map(student => {
+        if (assignmentState === 'scheduled') return { student, state: 'not-open' }
+        if (!currentAssignedIds.has(student.studentId)) return { student, state: 'unassigned' }
         const record = completedRecord(assignment, student)
         const state = record.finishStatus === 2 ? (isRecordGraded(record) ? 'graded' : 'needs-grading') : 'is-started'
         return {
-          assignment,
+          student,
           record,
           state,
           score: gradedScoreText(record),
@@ -304,7 +306,8 @@ const app = createApp({
           subjectScores: tooltipSubjectScores(record)
         }
       })
-    })))
+      return { ...row, cells }
+    }))
     watch(overviewSize, () => { overviewPage.value = 1 })
 
     const content = ref(null)
@@ -317,7 +320,7 @@ const app = createApp({
     const scrollPositions = { mainTop: 0, matrixLeft: 0 }
     const tabScroll = { homework: 0, overview: 0 }
 
-    function updateColumnNavigation() {
+    function updateMatrixScroll() {
       const viewport = matrixViewport.value
       scrollLeftAvailable.value = !!viewport && viewport.scrollLeft > 1
       scrollRightAvailable.value = !!viewport && viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft > 1
@@ -330,22 +333,12 @@ const app = createApp({
         .map(title => title.dataset.assignmentId))
     }
 
-    function scrollColumns(direction) {
-      const viewport = matrixViewport.value
-      const column = viewport?.querySelector('.assignment-heading')
-      if (!column) return
-      viewport.scrollBy({
-        left: direction * column.offsetWidth,
-        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-      })
-    }
-
     watch(matrixViewport, (viewport, previous, onCleanup) => {
-      updateColumnNavigation()
+      updateMatrixScroll()
       updateClippedAssignmentTitles()
       if (!viewport) return
       const observer = new ResizeObserver(() => {
-        updateColumnNavigation()
+        updateMatrixScroll()
         updateClippedAssignmentTitles()
       })
       observer.observe(viewport)
@@ -353,7 +346,7 @@ const app = createApp({
       onCleanup(() => observer.disconnect())
     })
     watch(
-      () => JSON.stringify(matrixColumns.value.map(({ assignment }) => [assignment.id, assignment.title])),
+      () => JSON.stringify(pageAssignments.value.map(({ assignment }) => [assignment.id, assignment.title])),
       updateClippedAssignmentTitles,
       { flush: 'post' }
     )
@@ -363,14 +356,13 @@ const app = createApp({
       matrixViewport.value?.scrollTo(0, 0)
     }
 
-    function resetMatrixPage() {
-      matrixPage.value = 1
-      resetMatrixPosition()
-    }
-
     function changeMatrixPage(page) {
       matrixPage.value = page
       content.value?.scrollTo({ top: 0 })
+    }
+
+    function resetMatrixPage() {
+      if (matrixPage.value !== 1) changeMatrixPage(1)
     }
 
     function changeMatrixSize(size) {
@@ -379,7 +371,11 @@ const app = createApp({
     }
 
     watch(filters, resetMatrixPage)
-    watch(matrixSort, resetMatrixPosition)
+    watch(matrixSort, resetMatrixPage)
+    watch(matrixTotal, total => {
+      const lastPage = Math.max(1, Math.ceil(total / matrixSize.value))
+      if (matrixPage.value > lastPage) changeMatrixPage(lastPage)
+    })
 
     function onClassChange() {
       overviewPage.value = 1
@@ -397,6 +393,7 @@ const app = createApp({
       if (activeTab.value === 'overview' && !selectedClass.value) activeTab.value = 'homework'
       content.value?.scrollTo(0, 0)
       resetMatrixPage()
+      resetMatrixPosition()
     }
 
     function onTabChange(tab) {
@@ -617,7 +614,7 @@ const app = createApp({
 
       if (newAssignment.classId !== selectedClassId.value) {
         ElMessage.success(`已在演示中布置至班级 ${newAssignment.classNo}，切换班级可查看`)
-      } else if (!matrixColumns.value.some(column => column.assignment.id === newAssignment.id)) {
+      } else if (!filteredAssignments.value.some(({ assignment }) => assignment.id === newAssignment.id)) {
         ElMessage.success('已在演示中布置作业，重置筛选可查看')
       } else {
         ElMessage.success('已在演示中布置作业，可在班级作业查看')
@@ -633,11 +630,11 @@ const app = createApp({
       advancedPopover, advancedFilterCount, resetAdvancedFilters, closeAdvancedFilters,
       matrixFinishFilters, matrixGradingFilters,
       subjectCategories, availableTypes,
-      matrixEmptyText, matrixColumns, matrixRows, matrixFirstStudent, matrixLastStudent,
+      matrixEmptyText, matrixRows, matrixTotal, matrixFirstAssignment, matrixLastAssignment,
       finishLabels,
       matrixCellStates, finishTags, isRecordGraded, gradedScoreText, detailHref, reportHref, recordTitle, subjectScoreText,
       content, matrixViewport, hasHorizontalOverflow, clippedAssignmentTitles,
-      scrollLeftAvailable, scrollRightAvailable, updateColumnNavigation, scrollColumns,
+      scrollLeftAvailable, scrollRightAvailable, updateMatrixScroll,
       route, routeTitle, detailHeading, detailAssignment, detailSummary, detailRows, detailFilters, detailRowClass,
       activeReport, reportBackLabel, backFromReport, resetDetailFilters, openHomeworkPage, backToClass,
       showAssignmentPreview, openAssign,
